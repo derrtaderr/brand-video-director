@@ -1,6 +1,6 @@
 <a id="video-direction"></a>
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/video-direction-wordmark-dark.png"><img src="docs/media/video-direction-wordmark-light.png" alt="video-direction" width="420"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/brand-video-director-wordmark-dark.png"><img src="docs/media/brand-video-director-wordmark-light.png" alt="brand-video-director" width="760"></picture>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ A Claude Code plugin that gives AI-made brand videos a director, so they stop lo
 Install it with two commands inside Claude Code. In Claude Cowork, add it from the plugins screen instead.
 
 ```
-/plugin marketplace add derrtaderr/video-direction-plugin
+/plugin marketplace add derrtaderr/brand-video-director
 /plugin install video-direction@video-direction
 ```
 
