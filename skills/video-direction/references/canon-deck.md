@@ -17,7 +17,7 @@ your own world, type, and accent.
 
 **Extend it:** when you find a video your brand should learn from, add a teardown. Watch
 it, break it down frame by frame, name which archetype it anchors, and pull any new
-transferable rule into the list at the bottom. Three archetypes have a canon entry today;
+transferable rule into the list at the bottom. Four archetypes have a canon entry today;
 the other two (Kinetic Essay, Content Hero) are marked `canon: none yet` in
 `style-archetypes.md` and are waiting for the right teardown.
 
@@ -119,6 +119,32 @@ reveal, proof, resolve) carried by continuous camera and a repeated feature temp
 when the brand's register is energetic; use anchor 1 when it is restrained. The look critic
 names which anchor it compared against.
 
+## 5. "15 repos, one sketchbook" (Florence, 2026) — anchors **Roundup**
+
+Source: x.com/flxrnc/status/2124608918899118512/video/1 · 34s · a rendered 3D scene
+
+- **Arc:** a sketchbook lies open on a wooden desk. Fifteen pages, one tool per page, about
+  two seconds each. The camera pulls back to every result floating over the desk, then lands
+  top-down on a single page listing all fifteen, with a "links in the post" pill.
+- **One module, fifteen times:** the page turns, a pencil wireframe of the tool is on it, the
+  wireframe becomes the real thing and lifts off the page (a lit lighthouse for a 3D tool, a
+  plotted curve for a math tool, a chart for a drawing library). The label block never
+  moves: name, one line, source path, a tape strip in that item's color.
+- **Every item demonstrates itself.** Nothing is described that could be shown.
+- **The transition belongs to the set.** A page turn is the only way the film changes
+  subject, so the change reads as part of the world and not as an edit.
+- **One world:** paper grain, leaf shadows across the page, dust in the light. The set is the
+  brand; the items are guests in it.
+- **The recap is the last frame,** readable, and works as the poster.
+
+Where it falls short, and what not to copy: the whip pans between pages blur several labels
+past reading, and at two seconds an item its labels do not get their read time. The final
+list page carries the information the item beats lose. Keep the module and the recap; give
+each item its read time and change subject with a transition that holds the label still.
+
+Why it anchors Roundup: it is the list form done as a designed system, with one repeated
+module, self-demonstrating items and a recap that pays off the watch.
+
 ---
 
 ## Transferable rules extracted
@@ -143,3 +169,9 @@ Brand-agnostic; each pulled from the teardowns above. Apply them in your own wor
 10. **A mascot/performing element can carry the title verb.** When the brand has one, the
     performed action should correlate with the title taken literally, and emit a visible
     effect that carries the verb.
+11. **A list is one module repeated.** Fix the label block's position and let only the
+    demonstration change; the sameness is what lets a short item beat read.
+12. **Draft, then finished.** Showing a thing as a sketch before the real version tells the
+    viewer it was made, and gives every item the same small payoff.
+13. **End a list on the list.** The recap frame holds every item at once, is readable on its
+    own, and is the poster.

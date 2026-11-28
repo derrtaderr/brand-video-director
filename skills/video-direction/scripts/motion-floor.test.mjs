@@ -178,3 +178,20 @@ test("the same line stamped data-texture is exempt", () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /\[ok\] read time: .*1 texture exempt/);
 });
+
+test("the piece's own frame size is handed to the animation map", () => {
+  const piece = makePiece();
+  const index = join(piece, "composition", "index.html");
+  writeFileSync(index, readFileSync(index, "utf8").replace('<div id="root">', '<div id="root" data-composition-id="main" data-width="1080" data-height="1350">'));
+  run(piece);
+  const received = JSON.parse(readFileSync(join(piece, "composition", ".hyperframes", "anim-map", "received-args.json"), "utf8"));
+  assert.equal(received[received.indexOf("--width") + 1], "1080");
+  assert.equal(received[received.indexOf("--height") + 1], "1350");
+});
+
+test("a composition with no declared size passes no size, leaving the map's default", () => {
+  const piece = makePiece();
+  run(piece);
+  const received = JSON.parse(readFileSync(join(piece, "composition", ".hyperframes", "anim-map", "received-args.json"), "utf8"));
+  assert.equal(received.includes("--width"), false);
+});

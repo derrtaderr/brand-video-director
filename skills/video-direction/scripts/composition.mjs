@@ -34,6 +34,17 @@ export function parseComposition(html) {
   return { clips, problems };
 }
 
+// The frame the piece is authored at, from the root composition element. The animation map
+// assumes 1920x1080 unless told otherwise, and judges "offscreen" against that, so a 4:5 or
+// square piece has to hand it the real size.
+export function parseFrame(html) {
+  const root = html.match(/<[a-zA-Z][\w-]*\b[^>]*\bdata-composition-id\s*=\s*"[^"]*"[^>]*>/);
+  if (!root) return null;
+  const width = Number(attr(root[0], "data-width"));
+  const height = Number(attr(root[0], "data-height"));
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const TOKEN = /<\/?([a-zA-Z][\w-]*)\b([^>]*)>|([^<]+)/g;
 

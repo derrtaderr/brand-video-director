@@ -39,7 +39,7 @@ there is nothing to install ahead of time beyond Node 22+ and ffmpeg.
 | 3b. Choreography | Each beat's Camera / Entrance / State change / Transition out names a recipe: `hyperframes-animation` rules (`rules/<name>.md`), blueprints (`blueprints/<id>.md`) or a transition. The build instantiates exactly those. |
 | 4. Styleframes | Scaffold first (`npx hyperframes init` inside the piece's `composition/` folder — note `init` may nest a subfolder named after the project; check where it put the files and flatten them into `composition/` if it did), build the still frame, render it with `npx hyperframes snapshot` (skip `check` on deliberate stills — it flags motionless frames), then Read the image and art-direct it. |
 | 5. Build | Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
-| 6. QC | **Render with `npx hyperframes render`** for the MP4, then extract stills at each beat and at each transition's midpoint (`scripts/stills-plan.mjs` names the timestamps) and verify against the delivery spec. Then run the blank-still gate: `node <plugin>/skills/video-direction/scripts/stills-check.mjs <the stills folder>`. A still that reads BLANK is a beat that rendered nothing; fix the composition and re-render before presenting. A deliberate black hold is named with `--allow`. |
+| 6. QC | **Render with `npx hyperframes render`** for the MP4, then extract stills at each beat and at each transition's midpoint (`scripts/stills-plan.mjs` names the timestamps) and verify against the delivery spec. Then run the blank-still gate: `node <plugin>/skills/video-direction/scripts/stills-check.mjs <the stills folder>`. A still that reads BLANK is a beat that rendered nothing; fix the composition and re-render before presenting. A deliberate black hold is named with `--allow`. Then the pixel motion gate on the MP4 itself: `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md` (pipeline step 6 has the rules). |
 
 If a HyperFrames command fails, re-run `npx hyperframes doctor` and `npx hyperframes
 check`, and report the finding with its fix rather than a raw stack trace. Note:
@@ -64,9 +64,9 @@ A brand file should carry these sections:
 
 - **Constants** — what every video keeps (world/background, type, texture, logo,
   register). Never broken.
-- **Styles / roster** — the named looks, each tied to a message type. These are the five
+- **Styles / roster** — the named looks, each tied to a message type. These are the six
   archetypes (Launch Film, Mechanism Explainer, Kinetic Essay, Announcement Card, Content
-  Hero); their neutral spec — skeleton, audio default, length, variant axes, kind — lives
+  Hero, Roundup); their neutral spec — skeleton, audio default, length, variant axes, kind — lives
   in `references/style-archetypes.md`, the single source both this skill and `/brand-init`
   read.
 - **Selection rules** — how to pick a style when the message type is ambiguous.
@@ -210,7 +210,20 @@ thinking it hung. Renders longer than ~60s should surface progress.
    Then run the blank-still gate:
    `node <plugin>/skills/video-direction/scripts/stills-check.mjs <the stills folder>`. A
    still that reads BLANK is a beat that rendered nothing; fix the composition and re-render
-   before presenting. A deliberate black hold is named with `--allow`. Pull the **poster** too: the
+   before presenting. A deliberate black hold is named with `--allow`.
+   Then run the pixel motion gate on the rendered file:
+   `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md`.
+   The motion critic counted the animation the composition declares; this measures whether
+   the rendered picture changes, using ffmpeg's freeze detector (0.5s or longer with no
+   change between frames). It fails when the frozen share of the runtime is over the
+   archetype's dead-zone cap, when one freeze runs longer than 2s (`--max-freeze` changes
+   it), when a beat never moves, and, for every archetype, when the file is frozen end to
+   end. FAIL names the beat and the second; give that hold a drift, a content move or a
+   shorter dwell and re-render. A hold that is the point of the beat is named with
+   `--allow beat-<n>` and the reason goes under the beat table in `boards.md`. Archetypes
+   with no dead-zone cap (a held card) are only checked for the whole file being frozen.
+   `not measured` is a fail. Why it exists: a launch film passed the motion critic at 0.0%
+   dead and its render held one identical frame for over three seconds. Pull the **poster** too: the
    HOLD still (`beat<n>-hold`) of the boards' strongest beat (typically the resolve or hero
    moment), saved beside the MP4 in the piece's `renders/`. The poster is always a settled
    frame, with its text fully in and no transition under way; never an in, out or
@@ -334,6 +347,19 @@ for studio audio").
   stand-ins and note each swap under the beat table in `boards.md`.
 - Deterministic and seek-safe: single paused timeline, hard-set state at every scene
   boundary, no wall-clock or randomness.
+- **Tween stamped and drawn elements by id.** The animation map measures a tween by its
+  selector. A tween handed an element with no id (a generated SVG path, say) is measured as
+  the first element of that tag in the document, so every such tween shares one box and they
+  all read as colliding. Give generated elements an id and tween `"#that-id"`.
+- **Anything over about 30% of the frame counts as colliding with the camera.** The map flags
+  two tweens that overlap in time when one covers more than 30% of the other's box. A hero
+  card that large cannot animate while its camera wrapper is moving: let the camera rest for
+  the card's entrance or swap, and resume after. A large drawn outline is the same problem;
+  draw it as separate lines.
+- **A staged transition must not arrive empty.** When the old scene leaves and then the new
+  one arrives, the new scene's first frames show only what is already visible in it. Let the
+  scene's heading ride in with the transition instead of fading in afterwards, or the piece
+  opens every beat on a near-empty frame (the pixel motion gate measures this).
 - **No muddy double exposures.** A plain crossfade between two busy layouts stacks both
   at half opacity and reads as mud. Stagger it (the old content leaves, then the new
   content arrives) or dip through the background between them. The mid-transition still
@@ -378,6 +404,10 @@ for studio audio").
   beat, dead zones under the cap, read time on every line that is not `data-texture`, and
   the animation map's own flags (offscreen, invisible, degenerate, collision). The floor per archetype is in `references/style-archetypes.md`; a
   brand may raise it in `motion-brand.md`'s Motion section and never lower it.
+- **Pixel motion gate** (QC, on the rendered MP4): `scripts/motion-pixels.mjs`. A measurement
+  of the file, not of the plan: frozen share against the same dead-zone cap, the longest
+  single freeze, a beat that never moves, a render frozen end to end. The motion critic
+  passing says the motion was declared; this says it reached the screen.
 
 ## Craft rules (earned in production; do not relearn them)
 

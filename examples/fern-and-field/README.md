@@ -16,7 +16,7 @@ Each folder holds the whole run, not just the result: `treatment.md`, `style.md`
 `composition/`, and `renders/` with the final MP4 and its poster. The launch film's
 `styleframes/PICK.md` records the A/B hero pick and why.
 
-- **`motion-brand.md`** — the brand file: five sections, all five style archetypes tuned to
+- **`motion-brand.md`** — the brand file: five sections, all six style archetypes tuned to
   the brand, the audio line, and the logo/wordmark accent exemption resolved.
 - **`style-ledger.md`** — one row per shipped video. The skill reads it at stage 2 to vary
   the look and appends to it at QC. Its observations name what the next video should do

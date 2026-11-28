@@ -10,6 +10,8 @@ const mode = process.env.FAKE_MAP_MODE ?? "good";
 if (mode === "crash") { console.error("boom"); process.exit(1); }
 if (mode === "needs-bootstrap") { console.error("packages not installed; set HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1 to allow install"); process.exit(1); }
 mkdirSync(out, { recursive: true });
+// Record what the critic passed, so a test can check the frame size reached the map.
+writeFileSync(join(out, "received-args.json"), JSON.stringify(args));
 const tween = (selector, props, start, end) => ({ selector, props, start, end, flags: [], summary: selector });
 const good = { duration: 11, totalTweens: 7, mappedTweens: 7, deadZones: [], tweens: [
   tween("#cam-beat-1", ["scale", "x"], 0, 3), tween("#h1", ["opacity", "y"], 0.2, 1),

@@ -279,12 +279,12 @@ the artwork present in the project. Ask one follow-up:
   mascot declared but no sheet in the project; add one to include it"). Never improvise a
   character to fill the gap.
 
-Then **instantiate all five archetypes** from the answers so far (world + type + accent +
+Then **instantiate all six archetypes** from the answers so far (world + type + accent +
 register + mascot). Read `ARCHETYPES` for the neutral skeletons; do not invent styles. For
 each of **Launch Film, Mechanism Explainer, Kinetic Essay, Announcement Card, Content
-Hero**, write one roster line in the brand's own terms — fill the world background, type,
+Hero, Roundup**, write one roster line in the brand's own terms — fill the world background, type,
 accent role, and register into the skeleton, name the ONE signature move, and tag it
-`[narrative]` or `[static]` (from the archetype's kind). The user inherits all five tuned;
+`[narrative]` or `[static]` (from the archetype's kind). The user inherits all six tuned;
 they do not design any. If mascot is B (ident/charm), note where the performing element
 appears (typically Launch Film's reveal and Announcement Card's charm). If mascot is C
 with an asset, note the same; if mascot is C with no asset yet, note the roster lines
@@ -301,6 +301,7 @@ line (not a counted question). Write the map:
 - New product / launch / milestone → **Launch Film**.
 - A take / argument / POV line → **Kinetic Essay**.
 - A post / quote / stat repurposed for the feed → **Content Hero**.
+- A list of tools / steps / picks, one per beat → **Roundup**.
 - Default when still unclear → **Announcement Card** (safest static; short, legible,
   low-risk). Mark `(defaulted)` unless the user names a different default.
 
@@ -392,6 +393,7 @@ generated_by: brand-init
 3. **Kinetic Essay** — ... [narrative]
 4. **Announcement Card** — ... [static]
 5. **Content Hero** — ... [static]
+6. **Roundup** — ... [static]
 
 ## Selection rules (when the message type is ambiguous)
 - ...
