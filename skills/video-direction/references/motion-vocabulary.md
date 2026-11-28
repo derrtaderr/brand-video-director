@@ -38,6 +38,7 @@ never everywhere.
 | `ambient-glow-bloom` | The focused element glows | rule |
 | `depth-of-field-blur` | Background objects defocus to sell depth | rule |
 | `titlecard-reveal` | A title card reveals with one signature move | blueprint |
+| `svg-path-draw` | A line drawing traces itself as if a pen were drawing it; with Rough.js it reads as a pencil sketch (`references/sketch-roughjs.md`) | rule |
 
 ## State change
 
@@ -58,6 +59,7 @@ never everywhere.
 | `chart-scrub-readout` | A chart scrubs and a readout follows | rule |
 | `discrete-text-sequence` | Text states replace each other at thresholds | rule |
 | `cta-morph-press` | A CTA is pressed and morphs into its result | blueprint |
+| `scale-swap-transition` | One thing is replaced in place by its finished or changed version (a sketch becomes the real thing) | rule |
 
 ## Transition out
 

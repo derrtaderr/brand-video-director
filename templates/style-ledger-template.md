@@ -28,7 +28,7 @@ it when scaffolding).
 - **Tier** — importance tier you produced it at (flagship / routine / test). Flagship
   pieces earn the A/B styleframe gate and more iteration; tests are throwaways.
 - **Style** — which archetype from the roster (Launch Film, Mechanism Explainer, Kinetic
-  Essay, Announcement Card, Content Hero).
+  Essay, Announcement Card, Content Hero, Roundup).
 - **Audio** — silent / bed / VO / music (matches the render's actual audio mode).
 - **Camera** — the camera moves used (push-in, pull-back reveal, drift, target-zoom), or
   `none` for a held-camera piece.

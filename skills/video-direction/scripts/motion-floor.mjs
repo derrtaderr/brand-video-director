@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parseVocabulary, VOCABULARY_PATH } from "./vocabulary.mjs";
 import { parseArchetypeFloors, parseBrandMotion, resolveFloor } from "./floors.mjs";
 import { parseBoards, lintChoreography } from "./boards.mjs";
-import { parseComposition, parseReadables } from "./composition.mjs";
+import { parseComposition, parseReadables, parseFrame } from "./composition.mjs";
 import { evaluateFloor } from "./evaluate.mjs";
 import { checkCoverage } from "./coverage.mjs";
 
@@ -109,7 +109,11 @@ async function main() {
   if (script) {
     // The caller's env is passed through unchanged — no default consent injected here.
     // Bootstrapping the animation map's own package install is the caller's decision.
-    const r = spawnSync(process.execPath, [script, compDir, "--out", outDir], { encoding: "utf8", env: process.env });
+    // Hand the map the piece's own frame size; without it the map judges offscreen against
+    // 1920x1080 and flags the lower part of every 4:5 piece.
+    const frame = parseFrame(readFileSync(indexPath, "utf8"));
+    const size = frame ? ["--width", String(frame.width), "--height", String(frame.height)] : [];
+    const r = spawnSync(process.execPath, [script, compDir, "--out", outDir, ...size], { encoding: "utf8", env: process.env });
     const mapPath = join(outDir, "animation-map.json");
     if (r.status !== 0 || !existsSync(mapPath)) {
       const output = (r.stderr || r.stdout || "").trim();

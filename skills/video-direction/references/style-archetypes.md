@@ -1,11 +1,11 @@
-# Style archetypes — the five tuned looks
+# Style archetypes — the six tuned looks
 
 This is the single source of truth for the roster. Both `/brand-init` (which
 *instantiates* these into a brand's `motion-brand.md`) and the `video-direction` skill
-(which *selects* from them at treatment time) read this file. Do not redefine the five
+(which *selects* from them at treatment time) read this file. Do not redefine the six
 anywhere else — point here.
 
-The user does not design styles. They inherit five archetypes, each already tuned to a
+The user does not design styles. They inherit six archetypes, each already tuned to a
 message type, and `/brand-init` fills the brand's world, type, accent, and register into
 the skeletons. An archetype is a message-type-to-look contract with a beat skeleton, an
 audio default, a length budget, a narrative-or-static kind, and the variant axes a repeat
@@ -115,12 +115,44 @@ See the skill's **Structure check** section.
   a tinted variant), accent target, aspect (square vs vertical for stories/reels).
 - **Motion floor:** `camera=one-drift; transitions=0; rules=2; state-change=none; dead-zone=none`
 
+## 6. Roundup
+
+- **For:** a list the viewer should leave able to recite — tools, steps, picks, what is in
+  the box. One item per beat.
+- **Canon:** the "15 repos, one sketchbook" teardown in `references/canon-deck.md`.
+- **Kind:** static (hierarchy check), run once on the item module and once on the recap
+  frame. A roundup makes no argument, so do not force "but/therefore" between items. Order
+  them so the list builds (most familiar first, strongest last) and say why in `boards.md`.
+- **Length:** 20–40s. The item count is whatever the length budget holds once every label
+  has its read time (0.3s per word once the line has settled): in practice three to eight.
+  Eight items fit in 40s only when each beat is about 4.3s and its text is a name plus a few
+  rows of one to three words. More items than fit is a second video, never shorter beats.
+- **Skeleton:** title (what the list is, with its count) → ONE item module, repeated for
+  every item → recap frame with every item on it and where to get them. The module is fixed:
+  the label block (name, one line, a strip in that item's own color) sits in the same place
+  for every item, and only the demonstration above it changes. Each item shows itself doing
+  its thing; nothing is described that could be shown.
+- **Audio default:** a bed with a steady pulse the item changes land on. Silent-friendly,
+  because the labels carry it.
+- **Signature moves (pick 2–3):** draft-to-finished (the item arrives as a pencil sketch and
+  becomes the real thing: `svg-path-draw` then `scale-swap-transition`, recipe in
+  `references/sketch-roughjs.md`), one transition repeated at every item boundary so the
+  change itself becomes the rhythm, a recap frame that doubles as the poster.
+- **Variant axes:** item count (3 vs 5 vs 8), demonstration (draft-to-finished vs the item
+  in use vs a number counting up), boundary transition (which one repeats), recap layout
+  (one column vs two).
+- **Color note:** an item's own color identifies the item and is not the brand accent. The
+  accent still appears once, on the recap's call to action.
+- **Motion floor:** `camera=every-scene; transitions=1; rules=3; state-change=none; dead-zone=0.08`
+  A camera move in every item, the boundary transition named, at least three distinct rules.
+  Repeating the module's rules across items is the point of the form, not a lapse.
+
 ---
 
 ## Instantiation note (for `/brand-init`)
 
-Instantiate all five for every brand. Each becomes a one-line roster entry in the brand's
+Instantiate all six for every brand. Each becomes a one-line roster entry in the brand's
 voice: fill the world background, the type register, the accent, and the register/tone into
 the skeleton, and mark each entry `[narrative]` or `[static]` so the right structure check
-runs. The brand does not pick which archetypes exist — it inherits all five, tuned. The
+runs. The brand does not pick which archetypes exist — it inherits all six, tuned. The
 **Selection rules** section is what decides *which* one a given ask maps to.

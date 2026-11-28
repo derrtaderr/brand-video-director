@@ -8,7 +8,7 @@ A Claude Code plugin that gives AI-made brand videos a director, so they stop lo
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude%20Code-plugin-F97316" alt="A Claude Code plugin"> <img src="https://img.shields.io/badge/version-0.3.1-8B949E" alt="Version 0.3.1"> <img src="https://img.shields.io/badge/renders%20with-HyperFrames-8B949E" alt="Renders with HyperFrames"> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-F97316" alt="A Claude Code plugin"> <img src="https://img.shields.io/badge/version-0.3.2-8B949E" alt="Version 0.3.2"> <img src="https://img.shields.io/badge/renders%20with-HyperFrames-8B949E" alt="Renders with HyperFrames"> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer">
 </p>
 
 <table>
@@ -40,7 +40,8 @@ decisions on the record instead of the model's statistical average. It directs;
 
 **Motion is demanded, not hoped for.** Every beat names its camera move, entrance, state
 change and transition from a motion vocabulary; a motion critic measures the composition
-before it renders and fails it under the archetype's floor; and each new video has to reach
+before it renders and fails it under the archetype's floor; a second gate measures the
+rendered file and fails it when the picture sits frozen; and each new video has to reach
 for moves the brand has not used in its last two. The result is videos that read as
 designed rather than assembled.
 

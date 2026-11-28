@@ -8,11 +8,12 @@ import { parseArchetypeFloors, parseBrandMotion, resolveFloor } from "./floors.m
 const here = dirname(fileURLToPath(import.meta.url));
 const ARCHETYPES = join(here, "..", "references", "style-archetypes.md");
 
-test("all five archetypes declare a motion floor", () => {
+test("all six archetypes declare a motion floor", () => {
   const floors = parseArchetypeFloors(readFileSync(ARCHETYPES, "utf8"));
-  assert.deepEqual([...floors.keys()], ["Launch Film", "Mechanism Explainer", "Kinetic Essay", "Announcement Card", "Content Hero"]);
+  assert.deepEqual([...floors.keys()], ["Launch Film", "Mechanism Explainer", "Kinetic Essay", "Announcement Card", "Content Hero", "Roundup"]);
   assert.deepEqual(floors.get("Launch Film"), { camera: "every-scene", transitions: 1, rules: 4, stateChange: "ui-beats", deadZone: 0.08 });
   assert.deepEqual(floors.get("Announcement Card"), { camera: "one-drift", transitions: 0, rules: 2, stateChange: "none", deadZone: null });
+  assert.deepEqual(floors.get("Roundup"), { camera: "every-scene", transitions: 1, rules: 3, stateChange: "none", deadZone: 0.08 });
 });
 
 test("brand Motion section parses and only raises", () => {

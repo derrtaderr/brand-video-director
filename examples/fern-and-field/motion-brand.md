@@ -32,7 +32,7 @@ status: complete
 
 ## Styles / roster (pick by message type)
 
-The five archetypes, tuned to Fern & Field. The neutral spec (skeleton, audio default,
+The six archetypes, tuned to Fern & Field. The neutral spec (skeleton, audio default,
 length, variant axes, kind) lives in `skills/video-direction/references/style-archetypes.md`.
 
 1. **Launch Film** — a new product, season, or milestone. 20–40s, paper-world cold-open →
@@ -50,13 +50,17 @@ length, variant axes, kind) lives in `skills/video-direction/references/style-ar
 5. **Content Hero** — a post, quote, stat, or customer note repurposed for the feed. 8–20s,
    hero-scale first line, one green on the load-bearing word, a subtle brand frame that
    never competes with the words. Reads with sound off. [static]
+6. **Roundup** — a short list worth remembering: plants for a spot, steps for a season,
+   what is in the box. 20–30s, three to five items, each drawn in pencil on a paper card and
+   then filled in, over a label that never moves; ends on one page listing every item with
+   the wordmark. Each plant's bloom color marks its item; green stays on the wordmark. [static]
 
 ## Selection rules (when the message type is ambiguous)
 
 - A date, a price, or a single CTA → **Announcement Card**. How a product works or where it
   comes from → **Mechanism Explainer**. A new product, season, or milestone → **Launch
   Film**. A growing tip or seasonal take → **Kinetic Essay**. A repurposed post, quote, or
-  review → **Content Hero**.
+  review → **Content Hero**. A list of plants, steps, or picks → **Roundup**.
 - Default when still unclear: **Announcement Card**.
 
 ## Audio

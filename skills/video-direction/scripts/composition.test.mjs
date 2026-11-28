@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseComposition, parseReadables } from "./composition.mjs";
+import { parseComposition, parseReadables, parseFrame } from "./composition.mjs";
 
 const HTML = `
 <div id="root" data-width="1920" data-height="1080">
@@ -96,4 +96,13 @@ test("readables: the feature-beat template's lines are all readable, none textur
   const ids = parseReadables(html).map((r) => r.id);
   assert.ok(ids.includes("headline"));
   assert.ok(ids.includes("row-1"));
+});
+
+test("parseFrame reads the authored size off the root composition element", () => {
+  assert.deepEqual(parseFrame('<div id="root" data-composition-id="main" data-start="0" data-width="1080" data-height="1350" data-duration="12">'), { width: 1080, height: 1350 });
+});
+
+test("parseFrame returns null when there is no root composition or no size on it", () => {
+  assert.equal(parseFrame('<div id="root" data-width="1080" data-height="1350">'), null);
+  assert.equal(parseFrame('<div id="root" data-composition-id="main">'), null);
 });

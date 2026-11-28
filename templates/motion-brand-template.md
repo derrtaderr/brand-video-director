@@ -28,7 +28,7 @@
 
 ## Styles / roster (pick by message type)
 
-The five archetypes, each tuned to a message type. `/brand-init` instantiates all five in
+The six archetypes, each tuned to a message type. `/brand-init` instantiates all six in
 your brand's terms; by hand, fill each skeleton with your world, type, accent, and register.
 The neutral spec (skeleton, audio default, length, variant axes, kind) lives in
 `skills/video-direction/references/style-archetypes.md` — that is the single source; do not
@@ -42,6 +42,8 @@ invent new styles here.
    and motion]`. [static]
 5. **Content Hero** — a post / quote / stat repurposed for the feed. `[length, look and
    motion]`. [static]
+6. **Roundup** — a list of tools / steps / picks, one item per beat. `[item count, the
+   demonstration, how the recap frame ends]`. [static]
 
 _Each entry is tagged narrative or static:_ narrative styles get the story-spine check;
 static/stacked-info styles get the lighter hierarchy check.
@@ -102,10 +104,12 @@ SCALE REFERENCE (delete before use) — a filled example, roughly the size to ai
 4. Announcement Card — a date/price/CTA. ≤12s, square, STATIC card (wordmark top, headline,
    details, CTA), one animated charm. Ends on the wordmark. [static]
 5. Content Hero — a quote/stat for the feed. 8-15s, hero line, sound-off legible. [static]
+6. Roundup — a list, one item per beat. 20-30s, one repeated item module (sketch becomes
+   the real thing over a fixed label), recap frame with every item. [static]
 
 ## Selection rules
 - Announcement/date → Announcement Card. How-it-works → Mechanism Explainer. New product →
-  Launch Film. A take → Kinetic Essay. A repurposed post → Content Hero. Default: Announcement Card.
+  Launch Film. A take → Kinetic Essay. A repurposed post → Content Hero. A list → Roundup. Default: Announcement Card.
 
 ## Audio
 - Bed: quiet instrumental. VO: none, type-led. Silent permitted? Yes — render silent and note it.

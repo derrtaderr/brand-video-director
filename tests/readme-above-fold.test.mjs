@@ -52,7 +52,7 @@ test('a committed visual under 5 MB follows the promise', () => {
   }
 });
 
-const REPO_SLUG = 'derrtaderr/video-direction-plugin';
+const REPO_SLUG = 'derrtaderr/brand-video-director';
 const manifest = JSON.parse(
   readFileSync(join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'),
 );
