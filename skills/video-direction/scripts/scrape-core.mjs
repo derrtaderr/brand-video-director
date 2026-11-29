@@ -135,7 +135,10 @@ export function findAssetUrls(html, base) {
     const path = new URL(url).pathname;
     const inCustomers = customersSpans.some(([a, b]) => m.index >= a && m.index <= b);
     if (/customer-?logo/i.test(path) || /\/logos?\//i.test(path) && /customer/i.test(path) || inCustomers) customerLogos.push(url);
-    else if (/\/icons?\//i.test(path) || /\/tile-/i.test(path)) icons.push(url);
+    // Connector and brand icons: sites file them under icons/, brands/, integrations/, connectors/ or
+    // logos of other products (a singular /brand/ folder is the site's own logo, not an icon). Vector sources are what a 3D decal or a zoomed frame needs; a
+    // screenshot crop of an 84px icon blurs the moment it is scaled.
+    else if (/\/(icons?|brands|integrations?|connectors?|partners)\//i.test(path) || /\/tile-/i.test(path)) icons.push(url);
     else if (/logo|wordmark/i.test(path)) logos.push(url);
   }
   return { icons, logos, customerLogos };

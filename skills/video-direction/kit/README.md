@@ -138,3 +138,13 @@ Calibration, on real renders (default threshold 0.21):
 `past-scenes/` shows how the helpers were used before (one scene with timing in a JSON file read
 by both `build.py` and `checks.mjs`; a camera kept three-quarter so a near object does not hide
 the subject). Read them for craft. Do not copy their objects, layout or metaphor.
+
+## Decals (images on 3D surfaces)
+
+Icons, avatars and logos placed on 3D objects load through `common.load_decal(path)`, which refuses
+an image under 512px on its short side. A camera move puts a decal at several times its first size,
+and a screenshot crop blurs (found on a live piece: 84px connector icons and a 198px avatar, soft at
+every close-up). Take the site's own SVGs (the scrape collects `brands/`, `integrations/`,
+`connectors/` and `icons/` paths; inline SVG avatars are in the page HTML) and rasterize them at
+1024px with transparency, then sample them with cubic interpolation.
+

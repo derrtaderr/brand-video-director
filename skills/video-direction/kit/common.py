@@ -321,6 +321,20 @@ def floor_material(spec, pal):
     return mat
 
 
+# ---------- decals ----------
+def load_decal(path, *, min_px=512):
+    """Load an image for a decal on a 3D surface (an icon on a sphere, an avatar on a core).
+    Refuses anything under min_px on its short side: a decal is seen large when the camera moves
+    in, and a small raster (a screenshot crop, an 84px icon) blurs. Rasterize the site's SVG at
+    1024px instead (scrape collects brand/integration SVGs into icons/)."""
+    img = bpy.data.images.load(os.path.abspath(path))
+    w, h = img.size
+    if min(w, h) < min_px:
+        raise SystemExit(f"decal {path} is {w}x{h}px, under the {min_px}px floor: use a vector source "
+                         f"rasterized at 1024px, never a screenshot crop")
+    return img
+
+
 # ---------- animation ----------
 def key(ob, path, frame, value):
     setattr(ob, path, value)

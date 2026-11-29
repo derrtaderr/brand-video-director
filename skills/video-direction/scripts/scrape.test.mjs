@@ -299,3 +299,14 @@ test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", {
   assert.equal(m.captureMethod, "screenshot-flag");
   assert.ok(m.notes.some((n) => /cdp capture failed/.test(n)), m.notes.join("; "));
 });
+
+test("findAssetUrls collects brand and integration icons, not only /icons/ paths", () => {
+  const html = '<img src="/wp-content/plugins/x/img/brands/github.svg"><img src="/assets/integrations/snowflake.svg">' +
+    '<img src="/img/connectors/aws.png"><img src="/img/hero.jpg">';
+  const a = findAssetUrls(html, "https://www.example.com/");
+  assert.deepEqual(a.icons, [
+    "https://www.example.com/wp-content/plugins/x/img/brands/github.svg",
+    "https://www.example.com/assets/integrations/snowflake.svg",
+    "https://www.example.com/img/connectors/aws.png",
+  ]);
+});
