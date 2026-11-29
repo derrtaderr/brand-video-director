@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { parseVerdict, ledgerStates, disagreements } from "./review-verdict-core.mjs";
 
-const ids = Array.from({ length: 10 }, (_, i) => `F${i + 1}`);
+// The real F-ids, so the CLI tests (which read fix-notes.md) stay in step as notes are added.
+const NOTES = join(dirname(fileURLToPath(import.meta.url)), "..", "references", "fix-notes.md");
+const ids = [...readFileSync(NOTES, "utf8").matchAll(/^##\s+(F\d+)\b/gm)].map((m) => m[1]);
 const ledger = ids.map((id) => `${id}: pass — beat1-hold`).join("\n");
 
 test("bare PASS fails with every F-id missing", () => {

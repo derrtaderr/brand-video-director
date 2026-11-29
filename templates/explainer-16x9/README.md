@@ -89,6 +89,29 @@ produces one, and each was paid for in a failed build.
    `F(px, py, S)` (puts canvas point `px,py` at frame centre at scale `S`) and check the
    lowest readable thing in each framing.
 
+## Build rules from review
+
+Each of these is a fix note the second review grades (`references/fix-notes.md`). Build to
+them and the review has nothing to find.
+
+1. **Headings clear every card by at least 40px (F11).** Measure from the heading's box to the
+   nearest card, panel or table edge at 1920 wide, in the settled framing, not the entrance.
+2. **A caption never repeats on-screen text verbatim (F12).** If the caption would say what the
+   headline says, change one of them; the caption adds what the screen does not show.
+3. **The cursor leaves or fades after its click lands (F13).** It never rests on the label it
+   clicked. Move it off or fade it before the state change it triggered is read.
+4. **The end lockup is vertically centred (F14).** Wordmark, line and address as one block,
+   centred in the 1080 frame once beat 8 settles.
+5. **3D outcomes match the UI scenes' outcomes (F15).** Whatever the UI shows blocked, allowed
+   or counted, the 3D clip shows the same items in the same state and number.
+6. **The buyer is named once (F16).** One headline, caption or VO line says who it is for; no
+   other beat repeats it.
+7. **The closing address reads at phone size and is offered as where to go (F17).** Large
+   enough to read at 480px wide, high contrast, and said in the VO or shown with a line that
+   sends the viewer there.
+8. **The one thing each beat is about is at least 40px at 1920 (F18),** and the largest or most
+   contrasting thing in its frame.
+
 ## The structure contract
 
 - One ease system, `E` (entrances `power3.out`, camera `power2.inOut`, drifts `sine.inOut`).

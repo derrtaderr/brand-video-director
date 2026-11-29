@@ -47,6 +47,21 @@ test("fix-notes seeds F1..F10, each with how it looks in a still", () => {
   assert.match(t, /looks like/i);
 });
 
+test("fix-notes carries F11..F18 from the first live sample run, and the explainer template states each as a build rule", () => {
+  const t = readFileSync(join(REF, "fix-notes.md"), "utf8");
+  const ids = [...t.matchAll(/^## (F\d+)\./gm)].map((m) => m[1]);
+  for (let i = 11; i <= 18; i++) assert.ok(ids.includes(`F${i}`), `F${i}`);
+  for (const block of t.split(/^## /m).slice(1)) {
+    assert.match(block, /Looks like:/, block.slice(0, 40));
+    assert.match(block, /Look at:/, block.slice(0, 40));
+  }
+  const readme = readFileSync(join(here, "..", "..", "..", "templates", "explainer-16x9", "README.md"), "utf8");
+  const rules = readme.slice(readme.indexOf("## Build rules from review"));
+  assert.ok(rules.length > 30, "README has a Build rules from review section");
+  for (let i = 11; i <= 18; i++) assert.match(rules, new RegExp(`\\(F${i}\\)`), `README rule for F${i}`);
+  for (const k of [/40px/, /verbatim/i, /cursor/i, /vertically centred/i, /3D/, /buyer/i, /phone/i]) assert.match(rules, k);
+});
+
 test("second-review.md demands per-F grading, the stranger test and the exact output format", () => {
   const t = readFileSync(join(REF, "second-review.md"), "utf8");
   assert.match(t, /stranger/i);

@@ -361,7 +361,7 @@ thinking it hung. Renders longer than ~60s should surface progress.
       `scrape/` (nested folders such as `viewport/` included, flattened to names like
       `viewport-vp-07020.jpg`, at most 40, evenly sampled) as `reference/`, lists that set in
       the prompt so the reviewer knows what real UI it holds, and writes `review/prompt.md` = `references/second-review.md` +
-      `references/fix-notes.md` F1-F10 (`--reference <dir>` points it at other product
+      `references/fix-notes.md` F1-F18 (`--reference <dir>` points it at other product
       screens). It FAILs when the video cannot be seen in full, and when a gate receipt is
       missing from `video-work/<slug>/receipts/`. Exactly seven gates write a receipt, as
       `<gate>.json` there on PASS: `css-collision.mjs`, `unfilled.mjs`, `motion-floor.mjs`
@@ -391,8 +391,8 @@ thinking it hung. Renders longer than ~60s should surface progress.
       stage-1 concept check and the kit spec; F5 to the boards and the build (the opening
       beat's timing and its first frame's scale and contrast); F10 to the boards; F9 to the
       choreography columns; F4 (with `css-collision.mjs` re-run), F6 and F8 to the build; F7
-      to the caption gate; a NEW finding to whichever stage owns what it describes. Fix,
-      then restart this checklist at step 1 and review again on another fresh subagent. A
+      to the caption gate; F11, F13, F14 and F18 to the build (the template README states them as build rules); F12 to the caption gate; F15 to the kit spec beside the UI beats it must agree with; F16 and F17 to the boards and VO script; a NEW finding to whichever stage owns what it describes. Fix,
+      then restart this checklist at step 1 and review again on two other fresh subagents. A
       missing product reference (`F1: unverified`) is fixed by supplying one, not by
       presenting anyway. No poster is baked and no ledger row is written on a non-PASS.
    9. **Only on PASS: bake the poster.** Pull the HOLD still (`beat<n>-hold`) of the
