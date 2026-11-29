@@ -108,7 +108,7 @@ first cut you see has already been through them.
 - **Sound design and mastering.** `sfx.mjs` builds a cue-timed effects bus from your own ElevenLabs key, and `mix.mjs` masters voice, bed and effects to -14 LUFS and fails on dead air.
 - **Full stills.** `stills-plan.mjs --full` and `contact-sheet.mjs` put every beat, transition and 3D clip from the first frame to the last on contact sheets, re-pulled in full after every change.
 - **Gate receipts.** Each skippable gate writes a receipt when it passes, and `review-pack.mjs` will not build a review while one the piece needs is missing.
-- **Second review.** `review-pack.mjs` hands the sheets of the unbaked render to a fresh reviewer that never saw the brief, and `review-verdict.mjs` passes the film only on a clean ledger against every known failure. The poster is baked and the ledger row written only after that PASS.
+- **Second review.** `review-pack.mjs` hands the sheets of the unbaked render to two independent fresh reviewers that never saw the brief, and `review-verdict.mjs` passes the film only when both return a clean ledger against every known failure, naming any F-id they disagree on. The poster is baked and the ledger row written only after that PASS.
 
 ## Audio (optional)
 

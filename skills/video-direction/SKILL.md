@@ -40,7 +40,7 @@ there is nothing to install ahead of time beyond Node 22+ and ffmpeg.
 | 3b. Choreography | Each beat's Camera / Entrance / State change / Transition out names a recipe: `hyperframes-animation` rules (`rules/<name>.md`), blueprints (`blueprints/<id>.md`) or a transition. The build instantiates exactly those. |
 | 4. Styleframes | Scaffold first (`npx hyperframes init` inside the piece's `composition/` folder — note `init` may nest a subfolder named after the project; check where it put the files and flatten them into `composition/` if it did), build the still frame, render it with `npx hyperframes snapshot` (skip `check` on deliberate stills — it flags motionless frames), then Read the image and art-direct it. |
 | 5. Build | For a Mechanism Explainer, or any narrative piece with product UI and a 3D beat, start from the collision-safe starter at `templates/explainer-16x9` (its README carries the nine choreography rules); render each 3D beat with the kit, `node <plugin>/skills/video-direction/kit/run.mjs <type> <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`. Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then the two source gates:** `node <plugin>/skills/video-direction/scripts/css-collision.mjs video-work/<slug>/composition` and `node <plugin>/skills/video-direction/scripts/unfilled.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
-| 6. QC | **Render with `npx hyperframes render`** for the MP4, then the stage-6 checklist in this order: `scripts/stills-plan.mjs --full` and extract every still, `scripts/contact-sheet.mjs --plan` (read every sheet), `scripts/stills-check.mjs` (blank stills), `scripts/motion-pixels.mjs` (frozen picture), `scripts/review-pack.mjs` on the unbaked render (it also checks the gate receipts), the second review on a fresh subagent, `scripts/review-verdict.mjs` on its reply, and only on PASS `scripts/bake-poster.mjs` and then the one ledger row. Pipeline step 6 has the commands. |
+| 6. QC | **Render with `npx hyperframes render`** for the MP4, then the stage-6 checklist in this order: `scripts/stills-plan.mjs --full` and extract every still, `scripts/contact-sheet.mjs --plan` (read every sheet), `scripts/stills-check.mjs` (blank stills), `scripts/motion-pixels.mjs` (frozen picture), `scripts/review-pack.mjs` on the unbaked render (it also checks the gate receipts), the second review on two independent fresh subagents, `scripts/review-verdict.mjs` on both replies, and only on PASS `scripts/bake-poster.mjs` and then the one ledger row. Pipeline step 6 has the commands. |
 
 If a HyperFrames command fails, re-run `npx hyperframes doctor` and `npx hyperframes
 check`, and report the finding with its fix rather than a raw stack trace. Note:
@@ -374,15 +374,19 @@ thinking it hung. Renders longer than ~60s should surface progress.
       edit after a PASS shows as `stale: <gate>` and a later fail shows as missing. The FAIL
       lists every missing or stale receipt; run those gates to a PASS and rebuild the pack.
       Never write a receipt by hand.
-   7. **Second review on a fresh subagent.** The director never grades their own film
-      alone. Hand `review/` to a **fresh subagent** that has not seen this session, the
-      brief or the boards discussion: its whole input is `review/prompt.md` and the files
-      beside it. Save its reply verbatim to `video-work/<slug>/review/reply.md`.
+   7. **Second review on two fresh subagents.** The director never grades their own film
+      alone, and one reviewer is not enough: a single reviewer once called real UI
+      "invented". Hand `review/` to **two fresh subagents**, independently and in parallel,
+      neither of which has seen this session, the brief, the boards discussion or the other's
+      reply: each one's whole input is `review/prompt.md` and the files beside it. Save their
+      replies verbatim to `video-work/<slug>/review/reply-a.md` and `reply-b.md`.
    8. **Verdict**:
-      `node <plugin>/skills/video-direction/scripts/review-verdict.mjs video-work/<slug>/review/reply.md`.
-      Only that script's PASS counts (a ledger line for every F-id, none `fail`,
-      `unverified` or `NEW`, no numbered finding, last line exactly `PASS`); never read the
-      reply and decide it is close enough. **A non-PASS goes back to the stage the finding
+      `node <plugin>/skills/video-direction/scripts/review-verdict.mjs video-work/<slug>/review/reply-a.md video-work/<slug>/review/reply-b.md`.
+      Only that script's PASS counts, and it needs BOTH replies clean (a ledger line for
+      every F-id, none `fail`, `unverified` or `NEW`, no numbered finding, last line exactly
+      `PASS`); never read the replies and decide they are close enough. On disagreement it
+      prints `reviewers disagree on F<n>`; look at that F-id's stills against `reference/`
+      yourself, fix what is real, and never break the tie by picking the kinder reply. **A non-PASS goes back to the stage the finding
       names, never to the user**: F1 to stage 0 and the `[ui]` beats; F2 and F3 to the
       stage-1 concept check and the kit spec; F5 to the boards and the build (the opening
       beat's timing and its first frame's scale and contrast); F10 to the boards; F9 to the
@@ -585,8 +589,8 @@ for studio audio").
   of the file, not of the plan: frozen share against the same dead-zone cap, the longest
   single freeze, a beat that never moves, a render frozen end to end. The motion critic
   passing says the motion was declared; this says it reached the screen.
-- **Second review** (QC, last before presenting): `scripts/review-pack.mjs`, a fresh
-  subagent, then `scripts/review-verdict.mjs` on its reply. Eyes that did not make the film,
+- **Second review** (QC, last before presenting): `scripts/review-pack.mjs`, two fresh
+  subagentss, then `scripts/review-verdict.mjs` on both replies. Eyes that did not make the film,
   graded against every fix note by id; the verdict is parsed, never judged by the session
   that wants it to pass.
 
