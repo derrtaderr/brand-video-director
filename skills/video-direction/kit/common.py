@@ -1,5 +1,5 @@
 # skills/video-direction/kit/common.py
-# Shared Blender building blocks for every kit type: palette conversion, materials (the
+# Shared Blender craft for every piece's scene: palette conversion, materials (the
 # "less plastic" pass), rounded blocks, the area key/rim/fill rig, a tracked camera, render
 # settings, and keyframe helpers.
 #
@@ -300,6 +300,39 @@ def ribbon(name, start, end, ribbon_mat, edge_mat, *, mesh_len, width, z, edge_o
 
 def floor(mat):
     return box("Floor", (200.0, 200.0, 0.02), (0.0, 0.0, -0.01), mat, smooth=False)
+
+
+def floor_material(spec, pal):
+    """The floor, from the spec's optional floor_falloff (0..1, validated by runner-core.mjs).
+    1 (default) is the lit floor: it shades with the lights, so it darkens with distance.
+    0 is flat: no diffuse or specular response and emission at exactly its colour, so every
+    pixel of it is that colour and the 3D world matches a flat 2D canvas. Between, a blend.
+    A floor that is not fully lit defaults to the canvas colour when palette.floor is absent."""
+    f = max(0.0, min(1.0, float(spec.get("floor_falloff", 1.0))))
+    colour = pal["floor"]
+    if f < 1.0 and "floor" not in spec["palette"]:
+        colour = hex_to_linear(spec["palette"]["canvas"])
+    mat = flat_material("FloorM", scale_rgb(colour, f), roughness=0.85, emission=colour, strength=1.0 - f)
+    b = bsdf(mat)
+    for name in ("Specular IOR Level", "Specular"):
+        if name in b.inputs:
+            b.inputs[name].default_value = b.inputs[name].default_value * f
+            break
+    return mat
+
+
+# ---------- decals ----------
+def load_decal(path, *, min_px=512):
+    """Load an image for a decal on a 3D surface (an icon on a sphere, an avatar on a core).
+    Refuses anything under min_px on its short side: a decal is seen large when the camera moves
+    in, and a small raster (a screenshot crop, an 84px icon) blurs. Rasterize the site's SVG at
+    1024px instead (scrape collects brand/integration SVGs into icons/)."""
+    img = bpy.data.images.load(os.path.abspath(path))
+    w, h = img.size
+    if min(w, h) < min_px:
+        raise SystemExit(f"decal {path} is {w}x{h}px, under the {min_px}px floor: use a vector source "
+                         f"rasterized at 1024px, never a screenshot crop")
+    return img
 
 
 # ---------- animation ----------

@@ -31,3 +31,27 @@ Looks like: one block drifting in empty space with no label, no neighbour and no
 
 ## F10. An empty half-frame
 Looks like: content packed into the top or one side while the other half is blank background, most often the proof scene with the bottom half empty. Look at: the hold still of every scene. Half the frame doing nothing fails unless the emptiness is plainly the point.
+
+## F11. A heading crowds or touches a card
+Looks like: the scene's headline or a section heading sitting on, under or within a finger's width of a card, panel or table edge, so the two read as one cramped block. Look at: every hold still with a heading above or beside a card. The gap between the heading's box and any card must be at least 40px at 1920 wide.
+
+## F12. A caption repeats the on-screen text word for word
+Looks like: the caption at the bottom says exactly what the headline or a label in the frame already says, so the viewer reads the same line twice. Look at: every still with a caption. Compare its words to the largest text in the frame; a verbatim repeat fails, a caption that adds to the screen passes.
+
+## F13. The cursor stays on the thing it clicked
+Looks like: the pointer parked on top of the button or label it just pressed, hiding the word that changed, in the still after the click. Look at: the stills after each click ring. The cursor has moved away or faded and the clicked label is fully readable.
+
+## F14. The end lockup sits off centre
+Looks like: the closing wordmark, line and address stacked toward the top or bottom of the last frame, more empty space above than below (or the reverse). Look at: the `last` still and the final beat's hold. The lockup's block is vertically centred in the frame.
+
+## F15. The 3D world says a different outcome than the UI
+Looks like: the UI scene shows one item blocked and another allowed, and the 3D beat shows the opposite, a different count, or every item passing. Look at: each 3D clip's hold still beside the UI scene that sets up the same outcome. Which item is stopped, which goes through and how many must match.
+
+## F16. The buyer is named more than once, or not at all
+Looks like: "for security teams" in the headline, again in a caption and again in the close, or no beat that says who this is for. Look at: every caption and headline across the sheets, and the VO script. The buyer appears once, in one clear place.
+
+## F17. The closing address cannot be read or is not offered as where to go
+Looks like: a small grey URL in a corner of the last frame, illegible at 480px tile width, or a URL shown with nothing that says to go there. Look at: the `last` still and the final beat's hold, with the VO's last line. The address is readable at phone size and is said or shown as the place to go.
+
+## F18. The one thing a beat is about is too small
+Looks like: the number, word or object the beat exists to show rendered as body text inside a busier layout, so the eye lands on something else first. Look at: every hold still. The beat's subject is at least 40px tall at 1920 wide and is the largest or most contrasting thing in the frame.

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><title>Pinned</title><style>
+body{margin:0;background:#fff;font:48px sans-serif}
+#pin{height:3240px}
+#panel{position:sticky;top:0;height:1080px;background:#fff;color:#fff}
+#panel.live{background:#123456}
+#panel.live p{background:#e0a030;color:#000;width:900px;margin:200px auto;padding:60px}
+</style></head><body>
+<div id="pin"><div id="panel"><p>Live dashboard</p></div></div>
+<footer style="height:600px"></footer>
+<script>
+// A scroll-driven section: the panel only shows its UI while the page is scrolled into it,
+// and goes back to blank at the top, where a full-page capture is taken.
+const panel = document.getElementById("panel");
+const sync = () => panel.classList.toggle("live", window.scrollY > 500 && window.scrollY < 2800);
+window.addEventListener("scroll", sync, { passive: true });
+sync();
+</script></body></html>

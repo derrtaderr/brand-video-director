@@ -31,13 +31,15 @@ const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 const listExt = (dir, re) => (isDir(dir) ? readdirSync(dir).filter((f) => re.test(f)).sort().map((f) => join(dir, f)) : []);
 
 // The files a gate judged, from its target: the composition's index.html for the source
-// gates, the mastered track for mix, every vo/*.mp3 for vo-check, the shot mp4s for kit,
+// gates, the mastered track for mix, every vo/*.mp3 for vo-check, the shot mp4s for kit, the
+// stills for scene-similarity,
 // composition/index.html for the motion critic, the rendered mp4 for motion-pixels.
 export function gatedFiles(gate, target) {
   const t = resolve(target);
   if (gate === "css-collision" || gate === "unfilled") return [isDir(t) ? join(t, "index.html") : t];
   if (gate === "vo-check") return listExt(t, /\.mp3$/i);
   if (gate === "kit") return listExt(t, /\.mp4$/i);
+  if (gate === "scene-similarity") return listExt(t, /\.(png|jpe?g)$/i);
   return [t];
 }
 
@@ -55,14 +57,15 @@ export function hashFiles(files) {
 // `inputs`: extra files the verdict depends on (mix passes its plan, every VO file, the bed
 // and the sfx bus). They are stored as absolute paths and re-hashed with the target's files,
 // so regenerating one input without re-running the gate makes the receipt stale.
-export function writeReceipt(piece, gate, target, inputs = []) {
+// `data`: the gate's own numbers, stored in the receipt beside the hashes (mix: levels, bed gate).
+export function writeReceipt(piece, gate, target, inputs = [], data = null) {
   if (!piece) return null;
   const dir = join(piece, "receipts");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${gate}.json`);
   const extra = inputs.map((f) => resolve(f));
   const files = [...gatedFiles(gate, target), ...extra];
-  const receipt = { gate, result: "PASS", at: new Date().toISOString(), target: resolve(target), files: files.map((f) => basename(f)), inputs: extra, sha256: hashFiles(files) };
+  const receipt = { gate, result: "PASS", at: new Date().toISOString(), target: resolve(target), files: files.map((f) => basename(f)), inputs: extra, sha256: hashFiles(files), ...(data || {}) };
   writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
   return file;
 }
@@ -71,9 +74,9 @@ export function writeReceipt(piece, gate, target, inputs = []) {
 // was found (nothing above the target holds composition/ yet, and no --piece was given),
 // says so out loud. A silent PASS with no receipt is how review-pack later blocks a piece
 // whose gates all passed.
-export function recordPass(piece, gate, target, inputs = [], log = console.log) {
+export function recordPass(piece, gate, target, inputs = [], log = console.log, data = null) {
   if (!piece) { log("no receipt: piece not found, pass --piece"); return null; }
-  const file = writeReceipt(piece, gate, target, inputs);
+  const file = writeReceipt(piece, gate, target, inputs, data);
   log(`receipt ${file}`);
   return file;
 }
@@ -106,7 +109,8 @@ export function treatmentIsVO(treatment) {
 
 export function requiredReceipts(piece) {
   const req = ["css-collision", "unfilled"];
-  if (boardsDeclare3D(read(join(piece, "boards.md")))) req.push("kit");
+  // A 3D beat is rendered by the kit and then compared with every earlier piece's 3D stills.
+  if (boardsDeclare3D(read(join(piece, "boards.md")))) req.push("kit", "scene-similarity");
   // VO built here is checked and mastered here. Primary signal: any vo/*.mp3 on disk,
   // whatever the treatment calls it. Secondary: a treatment whose audio mode says VO, with
   // the stage-3 script (vo/lines.json) written. A drop-in finished track in

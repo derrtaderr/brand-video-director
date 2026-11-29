@@ -20,9 +20,15 @@ function globToRegExp(pattern) {
   return new RegExp(`^${escaped}$`);
 }
 
+// A pattern may leave off the extension ("beat1-out" or "beat3-*", as SKILL.md writes them):
+// it then matches the still name without its .png.
 export function isAllowed(name, allow) {
   if (!allow || allow.length === 0) return false;
-  return allow.some((pattern) => pattern === name || globToRegExp(pattern).test(name));
+  const bare = name.replace(/\.png$/i, "");
+  return allow.some((pattern) => {
+    const target = /\.png$/i.test(pattern) ? name : bare;
+    return pattern === target || globToRegExp(pattern).test(target);
+  });
 }
 
 // stills: [{ name, range }] where range = YMAX - YMIN, already measured.

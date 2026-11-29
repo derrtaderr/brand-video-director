@@ -18,6 +18,7 @@ const BARE = { PATH: mkdtempSync(join(tmpdir(), "bare-path-")) };
 const CLIS = [
   ["KIT", join(KIT, "run.mjs")],
   ["BRAND-FROM-SCRAPE", join(here, "brand-from-scrape.mjs")],
+  ["CONCEPT", join(here, "concept-check.mjs")],
   ["CONTACT-SHEET", join(here, "contact-sheet.mjs")],
   ["CSS COLLISION", join(here, "css-collision.mjs")],
   ["MIX", join(here, "mix.mjs")],
@@ -25,6 +26,7 @@ const CLIS = [
   ["MOTION PIXELS", join(here, "motion-pixels.mjs")],
   ["REVIEW-PACK", join(here, "review-pack.mjs")],
   ["REVIEW-VERDICT", join(here, "review-verdict.mjs")],
+  ["SCENE-SIMILARITY", join(here, "scene-similarity.mjs")],
   ["SCRAPE", join(here, "scrape.mjs")],
   ["SFX", join(here, "sfx.mjs")],
   ["STILLS", join(here, "stills-check.mjs")],
@@ -88,9 +90,10 @@ test("MOTION FLOOR: an animation map that crashes is not measured, exit 2", () =
 
 test("KIT: no Blender is not measured, exit 2", () => {
   const out = mkdtempSync(join(tmpdir(), "kit-nm-"));
-  const r = node(join(KIT, "run.mjs"), ["stream-from-log", join(KIT, "stream-from-log", "example.json"), "--out", out, "--blender", "/nonexistent/blender"]);
+  const scene = join(KIT, "fixtures", "test-scene");
+  const r = node(join(KIT, "run.mjs"), [scene, join(scene, "example.json"), "--out", out, "--blender", "/nonexistent/blender"]);
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(first(r), /^KIT stream-from-log: not measured/);
+  assert.match(first(r), /^KIT .*test-scene: not measured/);
 });
 
 test("BRAND-FROM-SCRAPE: no tokens and no capture to sample is not measured, exit 2", () => {

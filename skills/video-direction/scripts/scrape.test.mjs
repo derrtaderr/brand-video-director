@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, chmodSync, readdirSync } from "node:fs";
+import { parseSignalStats } from "./stills-check-core.mjs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,6 +129,14 @@ test("CLI prints a visible logo note when no svg matches the brand", () => {
   assert.match(m.logoNote, /none matched/);
 });
 
+test("CLI with --name given never tells you to pass --name", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "ossaby-home.html"), "--name", "Nomatch"], { encoding: "utf8" });
+  assert.match(r.stdout, /logo: none matched brand "Nomatch"/);
+  assert.doesNotMatch(r.stdout, /pass --name/);
+  assert.match(r.stdout, /from --name/);
+});
+
 test("the usage line documents --chrome and its macOS default", () => {
   const r = spawnSync("node", [CLI], { encoding: "utf8" });
   assert.match(r.stderr, /--chrome <path> \(default: macOS Google Chrome\)/);
@@ -241,6 +250,46 @@ test("CLI: the CDP capture scrolls the page, so scroll-revealed content is in th
   assert.ok(m.blankSlices.length <= 1, `blank: ${m.blankSlices}`);
 });
 
+test("CLI: the CDP capture records live surfaces, and a light site gets a near-white canvas and the CTA blue", { skip: (!chrome || !hasFfmpeg) && "no headless browser or ffmpeg", timeout: 90000 }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const html = join(here, "fixtures", "scrape", "light-site.html");
+  const r = spawnSync("node", [CLI, `file://${html}`, "--out", out, "--html", html, "--chrome", chrome], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "cdp-scroll", m.notes.join("; "));
+  assert.equal(m.surfaces.backgrounds[0].hex, "#fbfbfc");
+  assert.equal(m.surfaces.actions[0].hex, "#2d5bff");
+  const b = spawnSync("node", [join(here, "brand-from-scrape.mjs"), out, "--name", "Light", "--out", join(out, "motion-brand.md"), "--no-network"], { encoding: "utf8" });
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.match(b.stdout, /canvas #fbfbfc/);
+  assert.match(b.stdout, /accent #2d5bff/);
+});
+
+test("CLI: the CDP capture also saves one capture per viewport, so a scroll-driven section's real UI is kept", { skip: (!chrome || !hasFfmpeg) && "no headless browser or ffmpeg", timeout: 90000 }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const html = join(here, "fixtures", "scrape", "scroll-pinned.html");
+  const r = spawnSync("node", [CLI, `file://${html}`, "--out", out, "--html", html, "--chrome", chrome], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "cdp-scroll", m.notes.join("; "));
+  const files = readdirSync(join(out, "viewport")).sort();
+  assert.ok(files.length >= 3, files.join(", "));
+  assert.equal(m.viewportCount, files.length);
+  assert.deepEqual(m.viewports, files.map((f) => `viewport/${f}`));
+  assert.ok(files.every((f) => /^vp-\d{5}\.jpg$/.test(f)), files.join(", "));
+  assert.equal(files[0], "vp-00000.jpg");
+  // The panel is blank at the top (where the full-page capture is taken, so every slice is blank)
+  // and live one viewport down. Names carry the real scrollY, which scroll anchoring may shift.
+  const range = (f) => {
+    const s = spawnSync("ffmpeg", ["-v", "error", "-i", f, "-vf", "signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8" });
+    const st = parseSignalStats(s.stdout);
+    return st.ymax - st.ymin;
+  };
+  assert.equal(m.blankSlices.length, m.crops.length, "the fixture reproduces near-blank slices");
+  assert.ok(range(join(out, "viewport", files[1])) > 40, "the scroll-driven panel is captured live");
+  assert.match(r.stdout, /viewports \d+/);
+});
+
 test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
   const out = mkdtempSync(join(tmpdir(), "scrape-"));
   const fake = fakeCapture(out, "testsrc2=s=1920x2000");
@@ -249,4 +298,15 @@ test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", {
   const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
   assert.equal(m.captureMethod, "screenshot-flag");
   assert.ok(m.notes.some((n) => /cdp capture failed/.test(n)), m.notes.join("; "));
+});
+
+test("findAssetUrls collects brand and integration icons, not only /icons/ paths", () => {
+  const html = '<img src="/wp-content/plugins/x/img/brands/github.svg"><img src="/assets/integrations/snowflake.svg">' +
+    '<img src="/img/connectors/aws.png"><img src="/img/hero.jpg">';
+  const a = findAssetUrls(html, "https://www.example.com/");
+  assert.deepEqual(a.icons, [
+    "https://www.example.com/wp-content/plugins/x/img/brands/github.svg",
+    "https://www.example.com/assets/integrations/snowflake.svg",
+    "https://www.example.com/img/connectors/aws.png",
+  ]);
 });

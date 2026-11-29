@@ -56,9 +56,12 @@ See the skill's **Structure check** section.
   0.8s; the motion critic measures it).
 - **3D:** 3D beat from the kit when the mechanism is invisible; the payoff returns the same
   object. Only for what a screen cannot show, one object with one meaning, mid-video, and
-  only if cutting it would break the argument (SKILL.md stage 1). Built with
-  `kit/run.mjs`, never by hand; the starter `templates/explainer-16x9` carries the two 3D
-  slots (beats 3 and 7).
+  only if cutting it would break the argument (SKILL.md stage 1). What the object is comes
+  from the piece's own visual concept (stage 1b), never from an earlier piece. Its scene is
+  written fresh per piece and rendered with `kit/run.mjs`, never by hand, then checked
+  against every earlier piece's 3D with `scene-similarity.mjs`. The starter
+  `templates/explainer-16x9` has two optional 3D slots; where 3D goes, if anywhere, comes
+  from the boards.
 - **Variant axes:** panel layout (stacked vs traveling), VO vs captions, step count (3 vs
   4), accent role (path-tracer vs state-marker).
 - **Motion floor:** `camera=every-scene; transitions=1; rules=4; state-change=ui-beats; dead-zone=0.08`

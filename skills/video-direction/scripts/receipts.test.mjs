@@ -45,11 +45,11 @@ test("writeReceipt with no piece writes nothing", () => {
   assert.equal(writeReceipt(null, "unfilled", "/x"), null);
 });
 
-test("required: source gates always; kit when a board row says 3D; vo-check and mix when audio mode is VO", () => {
+test("required: source gates always; kit and scene-similarity when a board row says 3D; vo-check and mix when audio mode is VO", () => {
   assert.deepEqual(requiredReceipts(piece()), ["css-collision", "unfilled", "motion-floor", "motion-pixels"]);
   const boards = "| # | t | role | content |\n|---|---|---|---|\n| 3 | 9.2s | mechanism | 3D clip under four labels |\n";
   const treatment = "# T\n\n**Audio mode.** VO over a bed.\n\n**Arc.** ...\n";
-  assert.deepEqual(requiredReceipts(piece({ boards, treatment })), ["css-collision", "unfilled", "kit", "vo-check", "mix", "motion-floor", "motion-pixels"]);
+  assert.deepEqual(requiredReceipts(piece({ boards, treatment })), ["css-collision", "unfilled", "kit", "scene-similarity", "vo-check", "mix", "motion-floor", "motion-pixels"]);
 });
 
 test("a bed with captions, or 'no VO', needs no VO receipts; 3D in prose outside the table needs no kit", () => {
@@ -62,8 +62,8 @@ test("a bed with captions, or 'no VO', needs no VO receipts; 3D in prose outside
 
 test("missingReceipts lists every missing one, and none once all are present", () => {
   const d = piece({ boards: "| 3 | 9s | mechanism | 3D clip |\n", treatment: "**Audio mode.** VO.\n" });
-  assert.deepEqual(missingReceipts(d), ["css-collision", "unfilled", "kit", "vo-check", "mix", "motion-floor", "motion-pixels"]);
-  for (const g of ["css-collision", "unfilled", "kit", "vo-check", "mix", "motion-floor", "motion-pixels"]) writeReceipt(d, g, d);
+  assert.deepEqual(missingReceipts(d), ["css-collision", "unfilled", "kit", "scene-similarity", "vo-check", "mix", "motion-floor", "motion-pixels"]);
+  for (const g of ["css-collision", "unfilled", "kit", "scene-similarity", "vo-check", "mix", "motion-floor", "motion-pixels"]) writeReceipt(d, g, d);
   assert.deepEqual(missingReceipts(d), []);
 });
 

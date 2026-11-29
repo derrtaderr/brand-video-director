@@ -1,6 +1,7 @@
-# skills/video-direction/kit/stream-from-log/build.py
-# Builds one shot of the stream-from-log scene type headlessly and saves it as a .blend.
-#   blender -b --factory-startup --python-expr "" -P build.py -- <spec.json> <out.blend>
+# skills/video-direction/kit/past-scenes/stream-from-log/build.py
+# A past scene (an earlier piece's idea, kept as a code example; run.mjs refuses it for a new piece).
+# Builds one shot of the stream-from-log scene headlessly and saves it as a .blend.
+#   blender -b --factory-startup --python-expr "import sys; sys.path.insert(0, '<kit>')" -P build.py -- <spec.json> <out.blend>
 #           --shot mechanism|payoff --frames-dir <dir> [--frames N] [--samples N]
 #
 # Ported from the hand-built reference scenes (beat3v2.blend = mechanism, beat7v2.blend =
@@ -18,7 +19,7 @@ import os
 import json
 import random
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # the kit; run.mjs also puts it on the path
 import bpy  # noqa: E402
 import common as K  # noqa: E402
 
@@ -316,7 +317,7 @@ def main():
         canvas_hex=spec["palette"]["canvas"],
         frames_dir=os.path.abspath(opt["frames-dir"]),
     )
-    K.floor(K.flat_material("FloorM", pal["floor"], roughness=0.85))
+    K.floor(K.floor_material(spec, pal))
     K.three_point_rig()
     (build_mechanism if shot == "mechanism" else build_payoff)(spec, pal, frames)
     os.makedirs(os.path.dirname(os.path.abspath(blend_path)), exist_ok=True)

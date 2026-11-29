@@ -1,5 +1,5 @@
 {
-  "$comment": "boundary-check: requests travel up lanes toward a gate, each is scanned, good ones pass in the accent colour to the destination platform, bad ones halt at the gate, turn the blocked colour and sink away. Validated by kit/runner-core.mjs (the JSON-schema subset) plus the cross-field rules in crossChecks['boundary-check'], whose timing mirrors TIMING in build.py.",
+  "$comment": "boundary-check: requests travel up lanes toward a gate, each is scanned, good ones pass in the accent colour to the destination platform, bad ones halt at the gate, turn the blocked colour and sink away. Validated by kit/runner-core.mjs (the JSON-schema subset) plus the cross-field rules in checks.mjs['boundary-check'], whose timing mirrors TIMING in build.py.",
   "type": "object",
   "required": [
     "palette",
@@ -13,6 +13,18 @@
     "seed": {
       "type": "integer",
       "minimum": 0
+    },
+    "floor_falloff": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "optional: how much the floor shades with light and distance. 1 (default) is the lit floor, 0 is flat: the floor renders exactly its colour (palette.floor, else the canvas), so the 3D world matches a flat 2D canvas"
+    },
+    "top_fade": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "optional: the fraction of the frame height, from the top, that fades into the canvas colour at encode (0 or absent: none), so the horizon dissolves into a 2D canvas"
     },
     "palette": {
       "type": "object",
@@ -111,6 +123,12 @@
                 "$ref": "#request"
               },
               "description": "one lane, one gate; each request is {t: the frame it leaves the source, ok: passes or is stopped}. Needs at least one of each."
+            },
+            "hold_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "optional: frames a stopped request sits in the gate in the blocked colour before it sinks (default from timing.json: mechanism 26, payoff 20). A pass takes the same total time, so its slide to the platform absorbs the change; the slide must stay at least 8 frames."
             }
           },
           "additionalProperties": false
@@ -141,6 +159,12 @@
                 "$ref": "#payoffRequest"
               },
               "description": "optional; assigned to lanes round-robin. Default: a generated stream already flowing at frame 1, about one in four stopped."
+            },
+            "hold_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "optional: frames a stopped request sits in the gate in the blocked colour before it sinks (default from timing.json: mechanism 26, payoff 20). A pass takes the same total time, so its slide to the platform absorbs the change; the slide must stay at least 8 frames."
             }
           },
           "additionalProperties": false

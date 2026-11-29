@@ -105,7 +105,40 @@ export function countUsage(text, tokens = []) {
   return usage;
 }
 
-export function assignRoles(tokens = [], sampled = [], usage = null) {
+// Live-page surfaces, measured in the browser by cdp-capture.mjs. The page tells us what the
+// token names cannot: which background covers the page and which colour the buttons wear.
+// nodes: every element with an opaque background, { i, parent, bg, area }, parent = the index
+// of its nearest ancestor with an opaque background (-1 for none). Each background paints its
+// own area minus the area its opaque-background children cover.
+export function paintedBackgrounds(nodes = []) {
+  const covered = new Map();
+  for (const n of nodes) if (n.parent >= 0) covered.set(n.parent, (covered.get(n.parent) || 0) + n.area);
+  const by = new Map();
+  for (const n of nodes) {
+    const hex = toHex(n.bg);
+    if (!hex) continue;
+    const own = Math.max(0, n.area - (covered.get(n.i) || 0));
+    if (own > 0) by.set(hex, (by.get(hex) || 0) + own);
+  }
+  return [...by].map(([hex, area]) => ({ hex, area })).sort((a, b) => b.area - a.area);
+}
+
+// A brand colour is saturated and not a pale tint: chroma (max - min channel) of at least 0.3.
+const SATURATED = 0.3;
+// actions: buttons, links, role=button, { bg, color }. Each counts once, by its fill when the
+// fill is saturated, else by its text colour when that is.
+export function actionColours(actions = []) {
+  const by = new Map();
+  for (const a of actions) {
+    const hex = [toHex(a.bg), toHex(a.color)].find((h) => h && chroma(h) >= SATURATED);
+    if (hex) by.set(hex, (by.get(hex) || 0) + 1);
+  }
+  return [...by].map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count);
+}
+
+export const summariseSurfaces = (nodes, actions) => ({ backgrounds: paintedBackgrounds(nodes).slice(0, 12), actions: actionColours(actions).slice(0, 12) });
+
+export function assignRoles(tokens = [], sampled = [], usage = null, surfaces = null) {
   const hasUsage = !!usage && Object.keys(usage).length > 0;
   const used = (hex) => {
     if (!hasUsage) return 0;
@@ -120,7 +153,10 @@ export function assignRoles(tokens = [], sampled = [], usage = null) {
   // canvas: a video world is fixed, so take the darkest canvas-named token (sites that ship a dark theme
   // list both); no canvas token falls back to the darkest sampled colour, then to the darkest colour at all.
   const darkest = (a) => a.length ? a.reduce((x, y) => (luminance(y) < luminance(x) ? y : x)) : undefined;
-  const canvas = darkest(pool(KEY.canvas)) || darkest(smp) || darkest(all) || "#111111";
+  // With live surfaces, the canvas is the background that covers the most of the page.
+  const canvas = surfaces?.backgrounds?.[0]?.hex || darkest(pool(KEY.canvas)) || darkest(smp) || darkest(all) || "#111111";
+  // ...and the accent is the saturated colour the buttons and links wear most often.
+  const liveAccent = (surfaces?.actions || []).map((a) => a.hex).find((h) => h !== canvas && chroma(h) >= SATURATED && contrast(h, canvas) >= 1.5);
 
   const weak = pool(/disabled|muted|subtle|placeholder|border/);
   const textPool = uniq([...pool(KEY.text).filter((h) => !weak.includes(h)), ...smp.filter((h) => chroma(h) < 0.12), "#ffffff", "#111111"]);
@@ -138,11 +174,13 @@ export function assignRoles(tokens = [], sampled = [], usage = null) {
   // Ranked by how much the site uses the colour; chroma only breaks ties (and is the whole ranking with no usage data).
   const usedPool = accentPool.filter((h) => used(h) > 0);
   const rank = (h) => used(h) * 1000 + chroma(h) * Math.min(contrast(h, canvas), 9);
-  const accent = maxBy(hasUsage && usedPool.length ? usedPool : accentPool, hasUsage && usedPool.length ? rank : (h) => chroma(h) * Math.min(contrast(h, canvas), 9)) || maxBy(colourful, (h) => contrast(h, canvas)) || text;
+  const tokenAccent = maxBy(hasUsage && usedPool.length ? usedPool : accentPool, hasUsage && usedPool.length ? rank : (h) => chroma(h) * Math.min(contrast(h, canvas), 9)) || maxBy(colourful, (h) => contrast(h, canvas)) || text;
+
+  const accent = liveAccent || tokenAccent;
 
   const named = pool(KEY.cta).filter((h) => chroma(h) > 0.05);
   const fill = colourful.filter((h) => h !== accent && contrast("#ffffff", h) >= 4.5 && contrast(h, canvas) >= 1.5);
-  const cta = maxBy(named.length ? named : fill, (h) => used(h) * 1000 + saturation(h)) || accent;
+  const cta = liveAccent || maxBy(named.length ? named : fill, (h) => used(h) * 1000 + saturation(h)) || accent;
 
   return { canvas, card, text, accent, cta, palette: uniq([canvas, card, text, accent, cta, ...colourful]).slice(0, 12) };
 }

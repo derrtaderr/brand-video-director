@@ -18,6 +18,9 @@ const REQUIRED = {
   "brand-from-scrape.mjs": "skills/video-direction/scripts/brand-from-scrape.mjs",
   "vo-check.mjs": "skills/video-direction/scripts/vo-check.mjs",
   "kit/run.mjs": "skills/video-direction/kit/run.mjs",
+  "concept-check.mjs": "skills/video-direction/scripts/concept-check.mjs",
+  "scene-similarity.mjs": "skills/video-direction/scripts/scene-similarity.mjs",
+  "kit/past-scenes/": "skills/video-direction/kit/past-scenes",
   "css-collision.mjs": "skills/video-direction/scripts/css-collision.mjs",
   "unfilled.mjs": "skills/video-direction/scripts/unfilled.mjs",
   "sfx.mjs": "skills/video-direction/scripts/sfx.mjs",
@@ -77,4 +80,11 @@ test("the handoff table's QC row lists the same order", () => {
 test("sfx --key-file and the keyless derive are documented", () => {
   assert.match(skill, /--key-file/);
   assert.match(skill, /derive[^.]*needs no key/);
+});
+
+test("music guidance: three palettes, ~100 BPM, one key, a composition plan with the arc, instrumental, negative styles, 47-48 s trimmed to the first transient", () => {
+  const ref = readFileSync(join(SKILL_DIR, "references", "audio-elevenlabs.md"), "utf8");
+  const music = ref.slice(ref.indexOf("## Music recipe"));
+  for (const k of [/felt piano/i, /pluck|arp/i, /marimba|mallet/i, /100 BPM/, /one key/i, /composition_plan/, /motif from 0 s/i, /layers, not volume/i, /lift at the payoff/i, /tonic/i, /1\.5-2 s ring-out/, /force_instrumental/, /abrupt ending, vocals, drops, risers, dramatic dynamics/, /47-48 s/, /first transient/i, /gentle ending/]) assert.match(music, k, String(k));
+  assert.match(skill, /Music \(stage 3, with the bed\)[\s\S]*audio-elevenlabs\.md/);
 });

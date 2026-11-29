@@ -86,6 +86,19 @@ test("readables: data-texture marks an element and everything inside it as textu
   assert.equal(byId.h1.texture, false);
 });
 
+test("readables: a data-texture child without an id never adds words to its owner, wherever it sits", () => {
+  const before = `<section id="beat-1" class="clip" data-start="0" data-duration="4"><div id="card">Two words<span data-texture>row row row row row row row row</span></div></section>`;
+  const first = `<section id="beat-1" class="clip" data-start="0" data-duration="4"><div id="card"><span data-texture>row row row row row row row row</span>Two words</div></section>`;
+  for (const html of [before, first]) {
+    const [card] = parseReadables(html);
+    assert.equal(card.id, "card");
+    assert.deepEqual(card.words, ["Two", "words"], html);
+    assert.equal(card.texture, false, "the owner's own text is still read");
+  }
+  const deep = `<section id="beat-1" class="clip" data-start="0" data-duration="4"><div id="card">Kept<div><ul data-texture><li><b>a b c d</b></li></ul></div></div></section>`;
+  assert.deepEqual(parseReadables(deep)[0].words, ["Kept"]);
+});
+
 test("readables: text outside clips, in scripts and styles, and owned by no id is skipped", () => {
   const html = `<div id="persistent">Fern and Field</div><style>.a { color: red }</style><section id="beat-1" class="clip" data-start="0" data-duration="4"><p>no owner here</p><script>const x = "words";</script><br/><img src="a.png"><h1 id="h1">Kept</h1></section>`;
   assert.deepEqual(parseReadables(html).map((r) => [r.id, r.words]), [["h1", ["Kept"]]]);

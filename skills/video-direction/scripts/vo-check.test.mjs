@@ -45,6 +45,23 @@ test("termMisses still accepts whole-token splits and word-boundary hits", () =>
   assert.deepEqual(termMisses("the hours", "the ours", ["hours"]), ["hours"]);
 });
 
+test("termMisses matches script and transcript the same way, allowing plural and possessive", () => {
+  assert.deepEqual(termMisses("Our agents read every alert", "our agents read every alert", ["agent"]), []);
+  assert.deepEqual(termMisses("The agent's queue", "the agents queue", ["agent"]), []);
+  assert.deepEqual(termMisses("Two boxes", "two boxes", ["box"]), []);
+  assert.deepEqual(termMisses("The agent reads", "the agents reads", ["agent"]), []);
+});
+
+test("termMisses does not count a substring of a longer script word as the term", () => {
+  // "agent" is inside "reagents" but the script never says the term
+  assert.deepEqual(termMisses("Lab reagents", "lab ritual", ["agent"]), []);
+  assert.deepEqual(termMisses("Our agency", "our legacy", ["agent"]), []);
+});
+
+test("termMisses still flags a plural term that was misheard", () => {
+  assert.deepEqual(termMisses("Our agents act", "our ages act", ["agent"]), ["agent"]);
+});
+
 test("termMisses ignores terms absent from the script", () => {
   assert.deepEqual(termMisses("Hello there", "hello there", ["Snowflake"]), []);
 });

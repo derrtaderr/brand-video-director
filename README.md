@@ -101,14 +101,16 @@ first cut you see has already been through them.
 - **Real product capture.** For a real company, `scrape.mjs` captures the site's tokens, logo, icons and screens before the treatment (the capture uses headless Chrome at its macOS install path; pass `--chrome <path>` elsewhere), `brand-from-scrape.mjs` seeds the brand file from it, and every interface scene is built from that capture.
 - **The 3D rule.** 3D only for what a screen cannot show, one object shown twice, with a written line per 3D beat naming the claim it proves.
 - **VO check.** `vo-check.mjs` transcribes every voiceover line and fails one whose brand or key term comes back misheard.
-- **3D kit.** `kit/run.mjs` renders 3D beats from a spec in headless Blender, with the timing and emission rules enforced, instead of by hand.
+- **Visual concept gate.** `concept-check.mjs` makes each piece pick one of three visual concepts drawn from the company's own product, and fails a pick whose objects (through synonyms, so a block on a belt is a cube on a track) an earlier piece already used.
+- **3D craft kit.** `kit/run.mjs` renders a piece's own 3D scene in headless Blender with shared craft (render settings, materials, lighting, camera easing, emission caps) and the spec rules enforced. Finished scenes are kept as examples and never reused.
+- **Scene similarity gate.** `scene-similarity.mjs` compares a piece's 3D stills with every earlier piece's, independent of colour, and fails the same scene in a new palette (macOS, Apple Vision).
 - **Starter composition.** `templates/explainer-16x9` is a 16:9 explainer that already passes the build gates, with its choreography rules written down.
 - **CSS collision gate.** `css-collision.mjs` fails a class or id styled twice with different rules, the bug where one scene restyles another.
 - **Unfilled gate.** `unfilled.mjs` fails any placeholder left from the template.
 - **Sound design and mastering.** `sfx.mjs` builds a cue-timed effects bus from your own ElevenLabs key, and `mix.mjs` masters voice, bed and effects to -14 LUFS and fails on dead air.
 - **Full stills.** `stills-plan.mjs --full` and `contact-sheet.mjs` put every beat, transition and 3D clip from the first frame to the last on contact sheets, re-pulled in full after every change.
 - **Gate receipts.** Each skippable gate writes a receipt when it passes, and `review-pack.mjs` will not build a review while one the piece needs is missing.
-- **Second review.** `review-pack.mjs` hands the sheets of the unbaked render to a fresh reviewer that never saw the brief, and `review-verdict.mjs` passes the film only on a clean ledger against every known failure. The poster is baked and the ledger row written only after that PASS.
+- **Second review.** `review-pack.mjs` hands the sheets of the unbaked render to two independent fresh reviewers that never saw the brief, and `review-verdict.mjs` passes the film only when both return a clean ledger against every known failure, naming any F-id they disagree on. The poster is baked and the ledger row written only after that PASS.
 
 ## Audio (optional)
 

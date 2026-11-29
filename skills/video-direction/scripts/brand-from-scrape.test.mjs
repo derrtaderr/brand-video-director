@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { extractTokens } from "./scrape-core.mjs";
-import { assignRoles, renderBrand, toHex, contrast, countUsage, KEY } from "./brand-from-scrape-core.mjs";
+import { assignRoles, renderBrand, toHex, contrast, countUsage, KEY, paintedBackgrounds, actionColours, summariseSurfaces } from "./brand-from-scrape-core.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ossaby = () => extractTokens(readFileSync(join(here, "fixtures", "scrape", "ossaby.css"), "utf8"));
@@ -99,4 +99,51 @@ test("countUsage counts a token exactly: var(--x) is not var(--x-dark), and a fa
   const u = countUsage("a{color:var(--x)}b{color:var(--x-dark)}c{color:var( --x , #000)}d{color:var(--x-dark)}", [{ name: "--x", value: "#123456" }, { name: "--x-dark", value: "#000000" }]);
   assert.equal(u["--x"], 2);
   assert.equal(u["--x-dark"], 2);
+});
+
+const light = () => JSON.parse(readFileSync(join(here, "fixtures", "scrape", "light-site-surfaces.json"), "utf8"));
+
+test("paintedBackgrounds counts only the area each background actually paints", () => {
+  const bg = paintedBackgrounds(light().nodes);
+  assert.equal(bg[0].hex, "#fbfbfc", "the page background covers the most area once nested sections are taken out");
+  const card = bg.find((b) => b.hex === "#f1f2f4");
+  assert.equal(card.area, 1843200 - 600000, "a child's own background is not counted to its parent");
+  assert.equal(bg.find((b) => b.hex === "#2d5bff").area, 24000, "one colour sums across elements");
+});
+
+test("actionColours counts each button/link's saturated colour, fill first", () => {
+  const a = actionColours(light().actions);
+  assert.equal(a[0].hex, "#2d5bff");
+  assert.equal(a[0].count, 4);
+  assert.ok(!a.some((x) => x.hex === "#14171c"), "plain ink links are not a brand colour");
+});
+
+test("light site: canvas is the dominant near-white background, accent the saturated CTA colour", () => {
+  const f = light();
+  const before = assignRoles(f.tokens);
+  assert.equal(before.canvas, "#8b9099", "fixture reproduces the token-only miss");
+  const r = assignRoles(f.tokens, [], null, summariseSurfaces(f.nodes, f.actions));
+  assert.equal(r.canvas, "#fbfbfc");
+  assert.equal(r.accent, "#2d5bff");
+  assert.equal(r.cta, "#2d5bff");
+  assert.ok(contrast(r.text, r.canvas) >= 4.5);
+});
+
+test("surfaces with no saturated action colour keep the token accent", () => {
+  const f = light();
+  const s = summariseSurfaces(f.nodes, f.actions.filter((a) => !/45, 91, 255/.test(a.bg + a.color)));
+  const r = assignRoles(f.tokens, [], null, s);
+  assert.equal(r.canvas, "#fbfbfc");
+  assert.notEqual(r.accent, "#dce6ff", "a pale tint is never the accent");
+});
+
+test("CLI reads manifest.surfaces", () => {
+  const f = light();
+  const dir = mkdtempSync(join(tmpdir(), "bfs-light-"));
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ url: "https://light.example", tokens: f.tokens, fonts: [], copy: [], surfaces: summariseSurfaces(f.nodes, f.actions) }));
+  const out = join(dir, "motion-brand.md");
+  const r = spawnSync("node", [join(here, "brand-from-scrape.mjs"), dir, "--name", "Light", "--out", out, "--no-network"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /canvas #fbfbfc/);
+  assert.match(r.stdout, /accent #2d5bff/);
 });

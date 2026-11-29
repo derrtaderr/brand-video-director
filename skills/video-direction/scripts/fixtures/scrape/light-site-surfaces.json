@@ -1,0 +1,32 @@
+{
+  "note": "A neutral light marketing site. The page is near-white; a mid-grey token names a footer band; the brand blue fills every CTA; a pale tint is only a hover/badge background. The token-only heuristic picks the grey as canvas and the tint as accent.",
+  "tokens": [
+    { "name": "--background", "value": "#fbfbfc" },
+    { "name": "--page-band", "value": "#8b9099" },
+    { "name": "--text", "value": "#14171c" },
+    { "name": "--brand-tint", "value": "#dce6ff" },
+    { "name": "--brand", "value": "#2d5bff" },
+    { "name": "--card", "value": "#f1f2f4" }
+  ],
+  "nodes": [
+    { "i": 0, "parent": -1, "bg": "rgb(251, 251, 252)", "area": 18432000 },
+    { "i": 1, "parent": 0, "bg": "rgb(241, 242, 244)", "area": 1843200 },
+    { "i": 2, "parent": 0, "bg": "rgb(139, 144, 153)", "area": 1152000 },
+    { "i": 3, "parent": 0, "bg": "rgb(220, 230, 255)", "area": 9600 },
+    { "i": 4, "parent": 1, "bg": "rgb(255, 255, 255)", "area": 600000 },
+    { "i": 5, "parent": 4, "bg": "rgb(45, 91, 255)", "area": 12000 },
+    { "i": 6, "parent": 0, "bg": "rgb(45, 91, 255)", "area": 12000 }
+  ],
+  "actions": [
+    { "bg": "rgb(45, 91, 255)", "color": "rgb(255, 255, 255)" },
+    { "bg": "rgb(45, 91, 255)", "color": "rgb(255, 255, 255)" },
+    { "bg": "rgb(45, 91, 255)", "color": "rgb(255, 255, 255)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(45, 91, 255)" },
+    { "bg": "rgb(220, 230, 255)", "color": "rgb(20, 23, 28)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(20, 23, 28)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(20, 23, 28)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(20, 23, 28)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(20, 23, 28)" },
+    { "bg": "rgba(0, 0, 0, 0)", "color": "rgb(220, 230, 255)" }
+  ]
+}

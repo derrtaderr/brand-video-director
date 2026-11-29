@@ -66,9 +66,14 @@ export function parseReadables(html) {
       const inside = stack.slice(clipAt + 1).filter((e) => e.id && e.id !== `cam-${clip.id}`);
       const owner = inside[inside.length - 1];
       if (!owner) continue;
+      const ownerAt = stack.lastIndexOf(owner);
+      // Texture between the owner and this text (a data-texture descendant with no id of its
+      // own) is never the owner's to read: drop the words, whatever order they come in.
+      if (stack.slice(ownerAt + 1).some((e) => e.texture)) continue;
       const words = m[3].replace(/&nbsp;/g, " ").replace(/&[#\w]+;/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
       if (!words.length) continue;
-      if (!byId.has(owner.id)) byId.set(owner.id, { id: owner.id, clip: clip.id, words: [], ancestors: inside.slice(0, -1).map((e) => e.id), texture: stack.slice(clipAt).some((e) => e.texture) });
+      // The owner is texture when it, or anything between it and the clip, carries data-texture.
+      if (!byId.has(owner.id)) byId.set(owner.id, { id: owner.id, clip: clip.id, words: [], ancestors: inside.slice(0, -1).map((e) => e.id), texture: stack.slice(clipAt, ownerAt + 1).some((e) => e.texture) });
       byId.get(owner.id).words.push(...words);
       continue;
     }

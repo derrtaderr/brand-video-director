@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // skills/video-direction/kit/run.mjs
-// The headless 3D kit runner. For each shot in the spec: build the scene with the type's
-// build.py, render its frames, encode <shot>.mp4, and pull the checkpoint stills.
-// Usage: node run.mjs <type> <spec.json> --out <dir> [--frames N] [--samples N] [--shot name] [--blender path] [--piece <dir>]
+// The headless 3D kit runner. For each shot in the spec: build the scene with the scene
+// folder's build.py, render its frames, encode <shot>.mp4, and pull the checkpoint stills.
+// Usage: node run.mjs <scene-dir> <spec.json> --out <dir> [--frames N] [--samples N] [--shot name] [--blender path] [--piece <dir>]
+// <scene-dir> holds build.py + spec.schema.json (+ optional checks.mjs), written fresh for this
+// piece, normally <piece>/3d/scene/. A folder under kit/past-scenes/ (or a copy of one) is refused.
 // A full render (no --frames/--samples/--shot) writes <piece>/receipts/kit.json (piece inferred from --out).
 // Exit 0 PASS, 1 FAIL, 2 usage error or not measured (no Blender).
 //   --frames N   render only frames 1..N (timing is unchanged; for fast tests)
@@ -11,8 +13,11 @@ import { readFileSync, mkdirSync, rmSync, existsSync, readdirSync, realpathSync 
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { validateSpec, shotCommands, stillFrames, parseArgs, pad4 } from "./runner-core.mjs";
+import { validateSpec, shotCommands, stillFrames, parseArgs, pad4, sceneProblem, loadScene } from "./runner-core.mjs";
 import { inferPiece, recordPass, removeReceipt } from "../scripts/receipts.mjs";
+
+// The name in the verdict line: the scene folder as given, so "KIT video-work/x/3d/scene: PASS".
+const label = (dir) => dir.replace(/\/+$/, "");
 
 const DEFAULT_BLENDER = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
 
@@ -27,10 +32,15 @@ function step(label, { cmd, args }) {
   return log;
 }
 
-export function runKit({ type, spec: specPath, out, frames, samples, shot: only, blender = DEFAULT_BLENDER }) {
+// allowPast is for the kit's own tests (the past scenes stay working code examples); the
+// command line has no way to set it.
+export async function runKit({ scene: sceneDir, spec: specPath, out, frames, samples, shot: only, blender = DEFAULT_BLENDER, allowPast = false }) {
+  const problem = sceneProblem(sceneDir, { allowPast });
+  if (problem) return { ok: false, errors: [problem] };
+  const scene = await loadScene(sceneDir);
   const absSpec = resolve(specPath);
   const spec = JSON.parse(readFileSync(absSpec, "utf8"));
-  const errors = validateSpec(type, spec);
+  const errors = validateSpec(scene, spec);
   if (errors.length) return { ok: false, errors };
   if (!existsSync(blender)) return { ok: false, notMeasured: true, errors: [`Blender not found at ${blender} (pass --blender)`] };
   const absOut = resolve(out);
@@ -39,7 +49,7 @@ export function runKit({ type, spec: specPath, out, frames, samples, shot: only,
   if (shots.length === 0) return { ok: false, errors: [`no shot named "${only}"`] };
   const results = [];
   for (const shot of shots) {
-    const c = shotCommands({ type, specPath: absSpec, shot, out: absOut, blender, frames, samples });
+    const c = shotCommands({ sceneDir: scene.dir, specPath: absSpec, shot, out: absOut, blender, frames, samples, topFade: spec.top_fade, canvas: spec.palette?.canvas });
     rmSync(c.framesDir, { recursive: true, force: true });
     rmSync(c.stillsDir, { recursive: true, force: true });
     step(`${shot}: build`, c.build);
@@ -61,7 +71,7 @@ export function runKit({ type, spec: specPath, out, frames, samples, shot: only,
   return { ok: true, results };
 }
 
-function main() {
+async function main() {
   let args;
   try {
     args = parseArgs(process.argv.slice(2));
@@ -73,16 +83,16 @@ function main() {
   const piece = args.piece ? resolve(args.piece) : inferPiece(args.out);
   let r;
   try {
-    r = runKit(args);
+    r = await runKit(args);
   } catch (e) {
     removeReceipt(piece, "kit");
-    console.log(`KIT ${args.type}: FAIL`);
+    console.log(`KIT ${label(args.scene)}: FAIL`);
     console.error(e.message);
     process.exit(1);
   }
   if (!r.ok) {
     removeReceipt(piece, "kit");
-    console.log(`KIT ${args.type}: ${r.notMeasured ? "not measured" : "FAIL"}`);
+    console.log(`KIT ${label(args.scene)}: ${r.notMeasured ? "not measured" : "FAIL"}`);
     r.errors.forEach((e) => console.log(`  ${e}`));
     process.exit(r.notMeasured ? 2 : 1);
   }
@@ -90,7 +100,7 @@ function main() {
     console.log(`  ${s.shot}: ${s.mp4} (${s.frames} frames)`);
     s.stills.forEach((p) => console.log(`    still ${p}`));
   }
-  console.log(`KIT ${args.type}: PASS`);
+  console.log(`KIT ${label(args.scene)}: PASS`);
   // A partial render (--frames, --samples, --shot) is a test, never the shipped shots: it earns
   // no receipt, and since it overwrote shots in --out it voids any earlier one.
   if (args.frames === undefined && args.samples === undefined && args.shot === undefined) {
@@ -99,4 +109,4 @@ function main() {
 }
 
 // fileURLToPath decodes %20 and friends, so a path with a space still runs main().
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) await main();

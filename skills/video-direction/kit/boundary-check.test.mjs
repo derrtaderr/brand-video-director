@@ -1,23 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { validateSpec, KIT_TYPES, GATE_TIMING, gateTiming } from "./runner-core.mjs";
+import { validateSpec, PAST_SCENES, loadScene, shotCommands } from "./runner-core.mjs";
+import { runKit } from "./run.mjs";
 
 const KIT = dirname(fileURLToPath(import.meta.url));
-const EXAMPLE = join(KIT, "boundary-check", "example.json");
+// A past scene: refused for a new piece, kept working here as a code example of the craft.
+const SCENE_DIR = join(KIT, "past-scenes", "boundary-check");
+const { GATE_TIMING, gateTiming, applyHold } = await import("./past-scenes/boundary-check/checks.mjs");
+const scene = await loadScene(SCENE_DIR);
+const EXAMPLE = join(SCENE_DIR, "example.json");
 const example = () => JSON.parse(readFileSync(EXAMPLE, "utf8"));
 const BLENDER = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
 const BLENDER_OK = existsSync(BLENDER) && spawnSync("ffmpeg", ["-version"]).status === 0;
-const T = "boundary-check";
+const T = scene;
 const has = (s, re) => validateSpec(T, s).some((e) => re.test(e));
 const req = (t, ok) => ({ t, ok });
 
-test("boundary-check is a known kit type and its example validates clean", () => {
-  assert.ok(KIT_TYPES.includes(T));
+test("boundary-check is a past scene and its example validates clean", () => {
+  assert.ok(PAST_SCENES.includes(SCENE_DIR));
   assert.deepEqual(validateSpec(T, example()), []);
 });
 
@@ -176,7 +181,7 @@ test("a mechanism checkpoint that hides the claim is an error (the F2 rule, mach
 });
 
 test("lane clear times derive from timing.json, the one source build.py also reads", () => {
-  const raw = JSON.parse(readFileSync(join(KIT, "boundary-check", "timing.json"), "utf8"));
+  const raw = JSON.parse(readFileSync(join(SCENE_DIR, "timing.json"), "utf8"));
   for (const shot of ["mechanism", "payoff"]) {
     const t = raw[shot];
     assert.equal(GATE_TIMING[shot].clear.block, t.scan + t.hold + t.sink);
@@ -194,12 +199,11 @@ test("labels are not part of boundary-check (nothing renders or reads them)", ()
   assert.ok(has(s, /^labels: unknown key/));
 });
 
-test("run.mjs renders boundary-check headlessly: 30-frame shots with non-blank stills", { timeout: 900000 }, (t) => {
+test("the past boundary-check scene renders headlessly: 30-frame shots with non-blank stills", { timeout: 900000 }, async (t) => {
   if (!BLENDER_OK) return t.skip("Blender or ffmpeg is not available on this machine");
   const out = mkdtempSync(join(tmpdir(), "kit-bc-"));
-  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), T, EXAMPLE, "--out", out, "--frames", "30", "--samples", "8", "--blender", BLENDER], { encoding: "utf8" });
-  assert.equal(r.status, 0, `run.mjs failed:\n${r.stdout}\n${r.stderr}`);
-  assert.match(r.stdout, /KIT boundary-check: PASS/);
+  const r = await runKit({ scene: SCENE_DIR, spec: EXAMPLE, out, frames: 30, samples: 8, blender: BLENDER, allowPast: true });
+  assert.ok(r.ok, (r.errors || []).join("\n"));
   for (const shot of ["mechanism", "payoff"]) {
     const mp4 = join(out, `${shot}.mp4`);
     assert.ok(existsSync(mp4), `${shot}.mp4`);
@@ -235,4 +239,73 @@ print("PEAKS", round(flash, 2), round(steady, 2))`;
   const [flash, steady] = m.slice(1).map(Number);
   assert.equal(flash, 2.2, "decision and scan flashes peak at 2.2");
   assert.ok(steady <= 1, `steady surfaces must stay <= 1.0, got ${steady}`);
+});
+
+// A spec whose only constraint is the lane clear after one stop: valid at the default hold (26).
+const holdSpec = (hold) => {
+  const s = example();
+  s.shots.mechanism = { frames: 150, requests: [req(1, false), req(51, true)], ...(hold === undefined ? {} : { hold_frames: hold }) };
+  s.checkpoints = { payoff: s.checkpoints.payoff };
+  return s;
+};
+
+test("hold_frames sets how long a stop sits in the gate, and the lane clear time follows it", () => {
+  assert.deepEqual(validateSpec(T, holdSpec()), []);
+  assert.deepEqual(validateSpec(T, holdSpec(26)), [], "the default hold, stated");
+  assert.ok(has(holdSpec(40), /requests at 1 and 51 are 50 frames apart; after a stop .* needs at least 64/), validateSpec(T, holdSpec(40)).join("\n"));
+  const raw = JSON.parse(readFileSync(join(SCENE_DIR, "timing.json"), "utf8"));
+  const t = gateTiming(applyHold(raw, { shots: { mechanism: { hold_frames: 40 } } }));
+  assert.deepEqual(t.mechanism.stopHeld, [54, 92]);
+  assert.equal(t.payoff.clear.block, GATE_TIMING.payoff.clear.block, "only the shot that sets it changes");
+});
+
+test("hold_frames is validated: an integer, and long enough that a pass still slides", () => {
+  assert.ok(has(holdSpec(0), /shots\.mechanism\.hold_frames: 0 is below the minimum 1/));
+  assert.ok(has(holdSpec(2.5), /hold_frames: must be a number \(an integer\)/));
+  assert.ok(has(holdSpec(6), /shots\.mechanism\.hold_frames: 6 is too short; a pass would slide to the platform in 2 frames \(at least 8\), so hold at least 12/));
+  const s = example();
+  s.shots.payoff.hold_frames = 200;
+  assert.ok(has(s, /shots\.payoff\.hold_frames: 200 is above the maximum 120/));
+});
+
+test("build.py and runner-core apply hold_frames the same way (timing.py mirrors applyHold)", (t) => {
+  if (spawnSync("python3", ["--version"]).status !== 0) return t.skip("python3 is not available");
+  const spec = { shots: { mechanism: { hold_frames: 40 }, payoff: { hold_frames: 14 } } };
+  const py = spawnSync("python3", ["-c", `import sys, json; sys.path.insert(0, ${JSON.stringify(join(SCENE_DIR))}); import timing as T; print(json.dumps(T.with_hold(T.load_defaults(), json.loads(sys.argv[1]))))`, JSON.stringify(spec)], { encoding: "utf8" });
+  assert.equal(py.status, 0, py.stderr);
+  const raw = JSON.parse(readFileSync(join(SCENE_DIR, "timing.json"), "utf8"));
+  delete raw.$comment;
+  assert.deepEqual(JSON.parse(py.stdout), applyHold(raw, spec));
+});
+
+test("build.py moves a stop by the spec's hold_frames", { timeout: 300000 }, (t) => {
+  if (!BLENDER_OK) return t.skip("Blender or ffmpeg is not available on this machine");
+  const out = mkdtempSync(join(tmpdir(), "kit-hold-"));
+  const s = example();
+  s.shots.mechanism.hold_frames = 40;
+  const spec = join(out, "spec.json");
+  writeFileSync(spec, JSON.stringify(s));
+  const c = shotCommands({ sceneDir: SCENE_DIR, specPath: spec, shot: "mechanism", out, blender: BLENDER, frames: 1, samples: 1 });
+  const b = spawnSync(c.build.cmd, c.build.args, { encoding: "utf8" });
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  const r1 = s.shots.mechanism.requests[1];
+  assert.equal(r1.ok, false, "example request 1 is a stop");
+  const raw = JSON.parse(readFileSync(join(SCENE_DIR, "timing.json"), "utf8")).mechanism;
+  const verdict = r1.t + raw.grow + raw.approach + raw.scan;
+  // z of the stopped request: still in the gate 38 frames after its verdict (the default hold of
+  // 26 would have sunk it by then), and sunk once the spec's hold of 40 plus the sink have passed.
+  const probe = `import bpy
+sc = bpy.context.scene
+ob = bpy.data.objects["Request1"]
+zs = []
+for f in (${verdict}, ${verdict + 38}, ${verdict + 40 + raw.sink}):
+    sc.frame_set(f)
+    zs.append(round(ob.matrix_world.translation.z, 3))
+print("Z", zs)`;
+  const pk = spawnSync(BLENDER, ["-b", "--factory-startup", c.blend, "--python-expr", probe], { encoding: "utf8" });
+  const m = pk.stdout.match(/Z (\[.*\])/);
+  assert.ok(m, pk.stdout + pk.stderr);
+  const [atVerdict, late, sunk] = JSON.parse(m[1]);
+  assert.equal(late, atVerdict, `still held in the gate: ${m[1]}`);
+  assert.ok(sunk < atVerdict - 0.2, `sunk after hold + sink: ${m[1]}`);
 });

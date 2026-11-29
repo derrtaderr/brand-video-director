@@ -8,7 +8,7 @@
 //             Windows or for Chromium. The capture drives it over CDP (cdp-capture.mjs) and
 //             scrolls the page first; on failure it falls back to the --screenshot flag.
 // Exit 0 PASS, 1 FAIL, 2 usage error.
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { cdpCapture } from "./cdp-capture.mjs";
@@ -92,7 +92,9 @@ async function main() {
   const logoSource = logoSvg ? "svg-aria-label" : logoImg ? logoImg.source : null;
   const logoUrl = logoImg ? logoImg.url : null;
   // A header img found only by src*=logo does not confirm the brand name, so the note stays.
-  const logoNote = logoSvg || logoSource === "img-alt" || !brand ? null : `none matched brand "${brand}" (pass --name to set it)${logoUrl ? `; using the header image ${logoUrl}` : ""}`;
+  // The hint to pass --name only makes sense when the brand was guessed from the hostname.
+  const nameHint = o.name ? "from --name; check the header for the logo" : "pass --name to set it";
+  const logoNote = logoSvg || logoSource === "img-alt" || !brand ? null : `none matched brand "${brand}" (${nameHint})${logoUrl ? `; using the header image ${logoUrl}` : ""}`;
   if (logoSvg) writeFileSync(join(o.out, "logo.svg"), logoSvg);
   let logoFile = logoSvg ? "logo.svg" : null;
   if (logoUrl && !o.noNetwork && !o.html) {
@@ -126,6 +128,8 @@ async function main() {
 
   const captures = [];
   let captureMethod = null;
+  let surfaces = null;
+  let viewports = [];
   const crops = [];
   let captureFail = null;
   let sliceFail = null;
@@ -138,7 +142,10 @@ async function main() {
       // renders. Fallback: the --screenshot flag, which never scrolls (the pixel judge below
       // then catches a blank capture).
       try {
-        await cdpCapture({ chrome: o.chrome, url: o.url, png });
+        rmSync(join(o.out, "viewport"), { recursive: true, force: true }); // no stale viewports from an earlier run
+        const cap = await cdpCapture({ chrome: o.chrome, url: o.url, png, viewportDir: join(o.out, "viewport") });
+        surfaces = cap.surfaces || null;
+        viewports = (cap.viewports || []).map((f) => `viewport/${f}`);
         captureMethod = "cdp-scroll";
       } catch (e) {
         notes.push(`cdp capture failed (${e.message}); fell back to --screenshot, which does not scroll`);
@@ -192,10 +199,10 @@ async function main() {
     }
   }
   const { hasProductVisuals, visualsReason, blankSlices, mostlyBlank } = decideVisuals({ htmlSays: detectProductVisuals(html), sliceRanges, confirm: o.confirm, captured: !o.noNetwork });
-  const manifest = { url: o.url, tokens, copy, logoSvg, logoSource, logoUrl, logoFile, icons, fonts, captures, captureMethod, crops, hasProductVisuals, visualsReason, blankSlices, logoNote, customerLogos: assets.customerLogos, notes };
+  const manifest = { url: o.url, tokens, copy, logoSvg, logoSource, logoUrl, logoFile, icons, fonts, captures, captureMethod, surfaces, crops, viewports, viewportCount: viewports.length, hasProductVisuals, visualsReason, blankSlices, logoNote, customerLogos: assets.customerLogos, notes };
   writeFileSync(join(o.out, "manifest.json"), JSON.stringify(manifest, null, 2));
   console.log(`SCRAPE ${o.url}: PASS`);
-  console.log(`  tokens ${tokens.length}, copy ${copy.length}, logo ${logoSource || "no"}, icons ${icons.length}, fonts ${fonts.length}, captures ${captures.length}, slices ${crops.length}, product visuals ${hasProductVisuals}`);
+  console.log(`  tokens ${tokens.length}, copy ${copy.length}, logo ${logoSource || "no"}, icons ${icons.length}, fonts ${fonts.length}, captures ${captures.length}, slices ${crops.length}, viewports ${viewports.length}, product visuals ${hasProductVisuals}`);
   console.log(`  visuals: ${visualsReason}`);
   if (mostlyBlank) console.log(`  WARNING: ${blankSlices.length} of ${crops.length} slices are blank; the capture shows no real product UI (scroll-revealed content?). Read the slices; do not build [ui] beats from them.`);
   if (logoNote) console.log(`  logo: ${logoNote}`);
