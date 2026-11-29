@@ -165,7 +165,9 @@ thinking it hung. Renders longer than ~60s should surface progress.
    `--confirm-visuals` after reading the slices yourself), never skipped. When there is no
    `motion-brand.md` yet, seed one from the capture:
    `node <plugin>/skills/video-direction/scripts/brand-from-scrape.mjs video-work/<slug>/scrape --name <Brand> --out motion-brand.md`
-   (accent and CTA ranked by how much the site uses them), then read it and correct what
+   (when the CDP capture recorded live `surfaces`, the canvas is the background covering the
+   most page area and the accent the saturated colour the buttons and links wear most; else
+   accent and CTA ranked by how much the site uses them), then read it and correct what
    the capture could not know. **Every `[ui]` beat is built from this capture** (its
    tokens, its icons, its real layout from the slices), never an invented interface; the
    second review's F1 compares the frames against it. A fictional brand (the bundled

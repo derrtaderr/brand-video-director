@@ -2,6 +2,8 @@
 // skills/video-direction/scripts/brand-from-scrape.mjs
 // Build <project>/motion-brand.md from a scrape dir (manifest.json + capture-1920.png).
 // When the tokens yield fewer than 3 roles, the capture is sampled with ffmpeg palettegen.
+// When the manifest carries live surfaces (scrape over CDP), canvas = the background covering
+// the most page area and accent = the saturated colour buttons and links wear most.
 // Usage: brand-from-scrape.mjs <scrape-dir> --name <Brand> --out <motion-brand.md> [--ffmpeg <path>] [--css f] [--html f] [--no-network]
 // Exit 0 PASS, 1 FAIL, 2 usage error or not measured (no tokens and no capture to sample).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
@@ -68,7 +70,8 @@ if (!usage) {
   } catch {}
   if (text) usage = countUsage(text, tokens);
 }
-const roles = assignRoles(tokens, sampled, usage);
+const roles = assignRoles(tokens, sampled, usage, manifest.surfaces || null);
+if (manifest.surfaces?.backgrounds?.length) how += " + live surfaces";
 mkdirSync(dirname(resolve(out)), { recursive: true });
 writeFileSync(out, renderBrand(roles, manifest, name));
 console.log(`BRAND-FROM-SCRAPE ${manifest.url || dir}: PASS`);

@@ -126,6 +126,7 @@ async function main() {
 
   const captures = [];
   let captureMethod = null;
+  let surfaces = null;
   const crops = [];
   let captureFail = null;
   let sliceFail = null;
@@ -138,7 +139,8 @@ async function main() {
       // renders. Fallback: the --screenshot flag, which never scrolls (the pixel judge below
       // then catches a blank capture).
       try {
-        await cdpCapture({ chrome: o.chrome, url: o.url, png });
+        const cap = await cdpCapture({ chrome: o.chrome, url: o.url, png });
+        surfaces = cap.surfaces || null;
         captureMethod = "cdp-scroll";
       } catch (e) {
         notes.push(`cdp capture failed (${e.message}); fell back to --screenshot, which does not scroll`);
@@ -192,7 +194,7 @@ async function main() {
     }
   }
   const { hasProductVisuals, visualsReason, blankSlices, mostlyBlank } = decideVisuals({ htmlSays: detectProductVisuals(html), sliceRanges, confirm: o.confirm, captured: !o.noNetwork });
-  const manifest = { url: o.url, tokens, copy, logoSvg, logoSource, logoUrl, logoFile, icons, fonts, captures, captureMethod, crops, hasProductVisuals, visualsReason, blankSlices, logoNote, customerLogos: assets.customerLogos, notes };
+  const manifest = { url: o.url, tokens, copy, logoSvg, logoSource, logoUrl, logoFile, icons, fonts, captures, captureMethod, surfaces, crops, hasProductVisuals, visualsReason, blankSlices, logoNote, customerLogos: assets.customerLogos, notes };
   writeFileSync(join(o.out, "manifest.json"), JSON.stringify(manifest, null, 2));
   console.log(`SCRAPE ${o.url}: PASS`);
   console.log(`  tokens ${tokens.length}, copy ${copy.length}, logo ${logoSource || "no"}, icons ${icons.length}, fonts ${fonts.length}, captures ${captures.length}, slices ${crops.length}, product visuals ${hasProductVisuals}`);

@@ -241,6 +241,21 @@ test("CLI: the CDP capture scrolls the page, so scroll-revealed content is in th
   assert.ok(m.blankSlices.length <= 1, `blank: ${m.blankSlices}`);
 });
 
+test("CLI: the CDP capture records live surfaces, and a light site gets a near-white canvas and the CTA blue", { skip: (!chrome || !hasFfmpeg) && "no headless browser or ffmpeg", timeout: 90000 }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const html = join(here, "fixtures", "scrape", "light-site.html");
+  const r = spawnSync("node", [CLI, `file://${html}`, "--out", out, "--html", html, "--chrome", chrome], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "cdp-scroll", m.notes.join("; "));
+  assert.equal(m.surfaces.backgrounds[0].hex, "#fbfbfc");
+  assert.equal(m.surfaces.actions[0].hex, "#2d5bff");
+  const b = spawnSync("node", [join(here, "brand-from-scrape.mjs"), out, "--name", "Light", "--out", join(out, "motion-brand.md"), "--no-network"], { encoding: "utf8" });
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.match(b.stdout, /canvas #fbfbfc/);
+  assert.match(b.stdout, /accent #2d5bff/);
+});
+
 test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
   const out = mkdtempSync(join(tmpdir(), "scrape-"));
   const fake = fakeCapture(out, "testsrc2=s=1920x2000");
