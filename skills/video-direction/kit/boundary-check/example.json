@@ -1,0 +1,64 @@
+{
+  "name": "security-boundary-check",
+  "palette": {
+    "canvas": "#14171a",
+    "source": "#2c3136",
+    "gate": "#8a95a1",
+    "accent": "#8fc9a3",
+    "blocked": "#e0664f",
+    "destination": "#6f8fa8"
+  },
+  "shots": {
+    "mechanism": {
+      "frames": 300,
+      "requests": [
+        {
+          "t": 10,
+          "ok": true
+        },
+        {
+          "t": 30,
+          "ok": false
+        },
+        {
+          "t": 80,
+          "ok": true
+        },
+        {
+          "t": 100,
+          "ok": true
+        },
+        {
+          "t": 120,
+          "ok": false
+        },
+        {
+          "t": 170,
+          "ok": true
+        },
+        {
+          "t": 190,
+          "ok": false
+        }
+      ]
+    },
+    "payoff": {
+      "frames": 150,
+      "lanes": 3
+    }
+  },
+  "checkpoints": {
+    "mechanism": [
+      90,
+      185,
+      250,
+      262
+    ],
+    "payoff": [
+      1,
+      75,
+      150
+    ]
+  },
+  "seed": 7
+}

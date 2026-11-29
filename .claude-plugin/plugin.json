@@ -1,6 +1,6 @@
 {
   "name": "video-direction",
   "description": "A studio process for AI-built brand videos. Stops every video looking the same.",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "author": { "name": "Jason Derr" }
 }

@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>{{Piece title}}</title>
+    <!-- Starter explainer, 16:9, 8 beats. Derived from a gate-passing build; every {{...}} is
+         yours to replace. Read README.md before you move a tween: the timings encode the
+         choreography rules that keep the animation map free of collisions. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      /* State changes are ONE custom-property tween on ONE element. Register each property
+         so GSAP can tween it and calc() can read it. */
+      @property --on   { syntax: '<number>'; inherits: true; initial-value: 0; }
+      @property --load { syntax: '<number>'; inherits: true; initial-value: 0; }
+      @property --v    { syntax: '<number>'; inherits: true; initial-value: 0; }
+      @property --f    { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+      * { margin:0; padding:0; box-sizing:border-box; }
+      :root {
+        /* {{brand}} tokens: replace with motion-brand.md values. */
+        --canvas:#191919; --card:#282828; --panel:#1f1f1f; --raised:#303030; --line:rgba(255,255,255,0.14);
+        --text:#EFEEED; --sec:#A3A09C; --muted:#6b6966;
+        --accent:#7CC4FA; --accent-deep:#1d4f7a; --cta:#2f5bd3; --warn:#DB563F;
+        --shape-a:#3a3a3a; --shape-b:#4a4a4a; --shape-c:#5a5a5a; --shape-d:#6a6a6a;
+        --serif:"Newsreader", Georgia, serif; --sans:"Inter", system-ui, sans-serif; --mono:"JetBrains Mono", monospace;
+      }
+      html, body { width:1920px; height:1080px; overflow:hidden; background:var(--canvas); }
+      #root { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--canvas);
+              font-family:var(--sans); color:var(--text); }
+
+      /* ================= SHARED PRIMITIVES (the only unprefixed classes) =================
+         Everything below this block is prefixed by scene (b1-, b2-, ...). A new scene gets a
+         new prefix; never restyle a primitive inside a scene block (css-collision.mjs fails). */
+      .clip { position:absolute; inset:0; }
+      .tx { position:absolute; inset:0; transform-origin:50% 50%; }
+      .camera { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:50% 50%; }
+      .card { position:absolute; background:var(--card); border:1px solid var(--line); border-radius:16px;
+              box-shadow:0 30px 80px rgba(0,0,0,0.45); overflow:hidden; }
+      .bar { height:64px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; align-items:center;
+             padding:0 28px; gap:16px; font-size:20px; color:var(--sec); }
+      .bar .sp { flex:1; }
+      .mono { font-family:var(--mono); }
+      .lbl { font-size:16px; letter-spacing:0.14em; text-transform:uppercase; color:var(--sec); }
+      .chip { display:inline-flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:999px;
+              padding:8px 16px; font-size:19px; color:var(--sec); white-space:nowrap; background:var(--panel); }
+      .dot { width:9px; height:9px; border-radius:50%; background:currentColor; display:inline-block; }
+      /* --f flip: two stacked states, ONE property decides which shows. Never tween two spans. */
+      .flip { position:relative; display:inline-grid; }
+      .flip > * { grid-area:1/1; justify-self:start; }
+      .flip > :first-child { opacity:calc(1 - var(--f)); } .flip > :last-child { opacity:var(--f); }
+      /* cursor + click ring: move them with x/y transforms only (left/top tweens fail lint) */
+      .cur { position:absolute; width:34px; height:44px; z-index:40; }
+      .cur svg { width:34px; height:44px; display:block; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.6)); }
+      .ring { position:absolute; width:64px; height:64px; border-radius:50%; border:3px solid var(--accent); z-index:39; }
+      /* 3D clip wrappers (host root, untimed) and the 2D labels laid over them */
+      .v3d { position:absolute; inset:0; }
+      .v3d video { position:absolute; inset:0; width:1920px; height:1080px; }
+      .tag3 { position:absolute; font-family:var(--mono); font-size:22px; color:var(--text); padding:10px 18px;
+              background:rgba(25,25,25,0.82); border:1px solid var(--line); border-radius:10px; white-space:nowrap; }
+      .tag3 i { font-style:normal; color:var(--sec); margin-right:10px; }
+      /* app shell: browser frame + icon sidebar for product-UI beats */
+      .appwin { position:absolute; background:#1c1c1c; border:1px solid rgba(255,255,255,0.10); border-radius:16px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,0.5); }
+      .chrome { height:56px; background:#232323; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; padding:0 22px; gap:10px; }
+      .chrome i { width:13px; height:13px; border-radius:50%; background:#3a3a3a; display:block; }
+      .urlbar { margin:0 auto; width:520px; height:34px; border-radius:9px; background:#2e2e2e; color:#a8a8a8; font-size:17px; display:flex; align-items:center; justify-content:center; gap:8px; }
+      .side { position:absolute; left:0; top:56px; bottom:0; width:80px; border-right:1px solid rgba(255,255,255,0.08); }
+      .side .mark { position:absolute; left:24px; top:22px; width:32px; height:32px; border-radius:8px; background:var(--accent); }
+      .side b { position:absolute; left:22px; width:36px; height:36px; border-radius:9px; }
+      .side b::after { content:""; position:absolute; left:10px; top:10px; width:16px; height:16px; border:2px solid #8a8a8a; border-radius:4px; }
+      .side b.on { background:#2e2e2e; }
+      .app-h { position:absolute; left:124px; top:84px; font-family:var(--serif); font-weight:400; font-size:44px; color:var(--text); }
+      /* {{icon}} placeholder: swap the ::after square for an <img> of the real logo */
+      .ico { width:40px; height:40px; border-radius:10px; background:#2a2a2a; border:1px solid rgba(255,255,255,0.10); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+      .ico::after { content:""; width:18px; height:18px; border-radius:5px; background:#5c5c5c; }
+      .pill { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:5px 14px; font-size:19px; white-space:nowrap; }
+      .pill.live { color:var(--accent); border:1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); }
+      .pill.alt { color:#C8B8F5; border:1.5px solid rgba(200,184,245,0.7); }
+      .pill.idle { color:#8a8a8a; border:1.5px solid rgba(255,255,255,0.16); }
+      .pill.dotp { color:#d6d6d6; background:#333; }
+      .pill.dotp::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+      /* captions: bottom 40px. Framing (F) must keep every readable thing above ~980px. */
+      .cap { position:absolute; left:50%; bottom:40px; transform:translateX(-50%); z-index:100; max-width:1600px;
+             font-family:var(--sans); font-size:30px; color:var(--text); text-align:center; white-space:nowrap;
+             background:rgba(25,25,25,0.94); border:1px solid var(--line); border-radius:10px; padding:10px 22px; }
+      /* ================= END SHARED PRIMITIVES ================= */
+
+      /* beat 1 : setup. Headline outside the camera, a data card under a camera push. */
+      .b1-hl { position:absolute; left:168px; top:96px; font-family:var(--serif); font-weight:300; font-size:92px; letter-spacing:-0.015em; color:var(--text); white-space:nowrap; }
+      .b1-hl em { font-style:normal; color:var(--accent); }
+      .b1-wh { zoom:1.2; left:140px; top:275px; width:1320px; height:500px; }
+      .b1-row { position:absolute; left:28px; right:28px; height:70px; border-bottom:1px solid var(--line);
+                font-family:var(--mono); font-size:22px; color:var(--text); }
+      .b1-row span { position:absolute; top:22px; }
+      .b1-row .b1-c1 { left:8px; } .b1-row .b1-c2 { left:300px; } .b1-row .b1-c3 { left:560px; } .b1-row .b1-c4 { right:8px; color:var(--sec); }
+      .b1-hd { color:var(--sec); font-family:var(--sans); font-size:17px; letter-spacing:0.12em; text-transform:uppercase; height:56px; }
+      .b1-hd span { top:20px; }
+      .b1-clock { font-family:var(--mono); color:var(--text); font-size:22px; }
+
+      /* beat 2 : turn. Two cards; one --load tween drives the meter AND the row flips. */
+      .b2-db { zoom:1.15; left:117px; top:96px; width:820px; height:680px; }
+      .b2-job { zoom:1.15; left:981px; top:96px; width:570px; height:680px; }
+      .b2-qr { position:absolute; left:28px; right:28px; height:76px; border-bottom:1px solid var(--line); font-size:22px; }
+      .b2-qr > span { position:absolute; top:24px; }
+      .b2-qr .b2-q1 { left:6px; font-family:var(--mono); color:var(--text); } .b2-qr .b2-q2 { right:6px; font-family:var(--mono); }
+      .b2-lat { color:color-mix(in srgb, var(--warn) calc(var(--load) * 100%), var(--sec)); }
+      /* each row flips when --load crosses its own --th threshold */
+      .b2-lat .flip { --f: clamp(0, calc((var(--load) - var(--th)) * 6), 1); }
+      .b2-meter { position:absolute; left:28px; right:28px; top:520px; height:150px; }
+      .b2-track { position:absolute; left:0; right:0; top:58px; height:26px; border-radius:13px; background:var(--panel); border:1px solid var(--line); overflow:hidden; }
+      .b2-fill { position:absolute; left:0; top:0; bottom:0; border-radius:13px;
+                 width:calc(10% + 84% * var(--load)); background:color-mix(in srgb, var(--warn) calc(var(--load) * 100%), #5a5a5a); }
+      .b2-sql { position:absolute; left:28px; right:28px; top:110px; font-family:var(--mono); font-size:24px; line-height:1.7; color:var(--text); }
+      .b2-typ { display:inline-block; overflow:hidden; white-space:nowrap; vertical-align:top; }
+      .b2-run { position:absolute; left:28px; top:330px; }
+
+      /* beat 4 : step 1 + 2 in the app shell, cursor-led. --on per element. */
+      .b4-win { left:260px; top:120px; width:1400px; height:820px; }
+      .b4-stp { position:absolute; left:124px; font-size:24px; color:var(--text); }
+      .b4-stp b { display:inline-block; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); text-align:center;
+                  line-height:38px; font-weight:500; font-size:19px; color:var(--sec); margin-right:16px; }
+      .b4-src { position:absolute; top:222px; width:300px; height:96px; border:1px solid var(--line); border-radius:14px; background:var(--panel);
+                display:flex; align-items:center; gap:14px; padding:0 22px; font-size:24px; color:var(--text);
+                border-color:color-mix(in srgb, var(--accent) calc(var(--on) * 100%), rgba(255,255,255,0.14)); }
+      .b4-st { margin-left:auto; font-size:16px; color:var(--accent); opacity:var(--on); }
+      .b4-tbl { position:absolute; left:124px; width:640px; height:64px; border-bottom:1px solid var(--line); font-family:var(--mono); font-size:22px; }
+      .b4-tbl span { position:absolute; top:19px; }
+      .b4-box { position:absolute; left:4px; top:18px; width:26px; height:26px; border-radius:6px; border:1.5px solid var(--line);
+                background:color-mix(in srgb, var(--accent) calc(var(--on) * 100%), transparent); }
+      .b4-tbl .b4-tn { left:52px; }
+      .b4-mask { position:absolute; left:840px; top:470px; width:590px; height:250px; border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:26px 30px; }
+      .b4-mask .flip { --f: var(--on); }
+      .b4-mn { font-family:var(--mono); font-size:22px; margin-top:10px; }
+      .b4-mv { font-family:var(--mono); font-size:22px; color:var(--sec); margin-top:22px; }
+      .b4-tog { position:absolute; right:30px; top:24px; width:76px; height:40px; border-radius:20px; border:1px solid var(--line);
+                background:color-mix(in srgb, var(--accent) calc(var(--on) * 100%), var(--raised)); }
+      .b4-tog i { position:absolute; top:5px; left:calc(6px + 34px * var(--on)); width:28px; height:28px; border-radius:50%; background:var(--text); }
+
+      /* beat 5 : step 3, the CTA press. One --on morphs the button; --f flips each row. */
+      .b5-pipe { left:240px; top:140px; width:1440px; height:520px; background:#262626; border-radius:18px; }
+      .b5-head { position:absolute; left:40px; top:34px; }
+      .b5-title { font-size:34px; font-weight:600; color:var(--text); }
+      .b5-sub { font-size:20px; color:var(--sec); margin-top:6px; }
+      .b5-dep { position:absolute; right:40px; top:44px; height:64px; border-radius:12px; display:grid; align-items:center; padding:0 30px;
+                font-size:22px; font-weight:600; white-space:nowrap;
+                background:color-mix(in srgb, var(--accent-deep) calc(var(--on) * 100%), #EFEEED);
+                border:1px solid color-mix(in srgb, var(--accent-deep) calc(var(--on) * 100%), #EFEEED); color:#191919; }
+      .b5-dep > span { grid-area:1/1; justify-self:center; }
+      .b5-dep .b5-d1 { opacity:calc(1 - var(--on)); } .b5-dep .b5-d2 { opacity:var(--on); color:#BFE3FF; }
+      .b5-row { position:absolute; left:40px; right:40px; height:80px; border-bottom:1px solid var(--line); font-size:24px; }
+      .b5-row > span { position:absolute; top:26px; }
+      .b5-row .b5-a { left:6px; font-family:var(--mono); } .b5-row .b5-b { right:6px; font-family:var(--mono); color:var(--sec); } .b5-row .b5-c { left:560px; }
+      .b5-hd { height:56px; font-size:16px; letter-spacing:0.14em; text-transform:uppercase; color:var(--sec); }
+      .b5-hd > span { top:20px; font-family:var(--sans); color:var(--sec); }
+      .b5-dests { position:absolute; left:240px; top:690px; width:1440px; display:flex; gap:22px; align-items:center; }
+      .b5-dest { font-size:24px; padding:16px 26px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--text);
+                 display:flex; gap:14px; align-items:center; }
+      .b5-badge { font-size:20px; color:var(--sec); margin-left:auto; }
+
+      /* beat 6 : evidence. Slammed claim, tiles as texture, one number counts. */
+      .b6-ev { position:absolute; left:140px; top:380px; width:700px; }
+      .b6-h { font-family:var(--serif); font-weight:300; letter-spacing:-0.01em; color:var(--text); font-size:76px; line-height:1.05; }
+      .b6-h2 { font-family:var(--serif); font-weight:300; font-size:76px; color:var(--sec); margin-top:20px; }
+      .b6-tiles { position:absolute; zoom:1.2; left:717px; top:280px; width:840px; height:340px; }
+      .b6-tile { position:absolute; width:400px; height:150px; background:#232323; border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:22px 24px; }
+      .b6-tile .b6-tr { display:flex; align-items:center; gap:10px; }
+      .b6-tile .b6-ln { width:22px; height:1.5px; background:#4a4a4a; }
+      .b6-tile .b6-tr .pill { margin-left:auto; font-size:17px; }
+      .b6-tile .b6-tn { margin-top:18px; font-size:23px; color:var(--text); }
+      .b6-tile .b6-tl2 { margin-top:6px; font-size:19px; color:var(--sec); }
+      .b6-tile .b6-tl2 b { color:var(--text); font-weight:600; }
+      .b6-hi { background:#2c2c2c; border-color:rgba(255,255,255,0.18); box-shadow:0 20px 50px rgba(0,0,0,0.45); }
+      .b6-hi .b6-tl2 b { color:var(--accent); }
+      .b6-num { position:relative; display:inline-block; }
+      /* --v count-up: the counter renders the rounded value, so ONE tween drives the digits */
+      .b6-p::after { counter-reset:p calc(round(var(--v), 1)); content:counter(p); }
+
+      /* beat 8 : thesis. Brand shapes, wordmark, line, CTA. */
+      .b8-shapes { position:absolute; left:0; right:0; top:250px; height:120px; }
+      .b8-shp { position:absolute; top:0; width:110px; height:110px; border-radius:18px; }
+      .b8-wm { position:absolute; left:460px; top:400px; width:1000px; height:236px; display:flex; justify-content:center; align-items:center; gap:28px;
+               font-family:var(--serif); font-weight:400; font-size:120px; letter-spacing:-0.02em; color:var(--text); }
+      .b8-wl { display:inline-block; }
+      .b8-line { position:absolute; left:0; right:0; top:680px; text-align:center; font-family:var(--serif); font-weight:300; font-size:52px; }
+      .b8-cta { position:absolute; left:0; right:0; top:790px; display:flex; justify-content:center; gap:28px; align-items:center; }
+      .b8-btn { background:var(--cta); color:#ffffff; font-size:26px; font-weight:600; padding:18px 36px; border-radius:12px; }
+      .b8-url { font-family:var(--mono); font-size:26px; color:var(--sec); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="44.5" data-width="1920" data-height="1080">
+
+      <!-- ================= 3D CLIPS: host root, wrappers UNTIMED =================
+           The <video class="clip"> carries the timing; its wrapper only carries opacity. Never
+           nest a timed video inside a timed element. Replace assets/PLACEHOLDER-3d-*.mp4 with your
+           renders (1920x1080/30fps, at least as long as data-duration). -->
+      <div id="v3wrap" class="v3d" style="z-index:5; opacity:0;">
+        <video id="v3" class="clip" src="assets/PLACEHOLDER-3d-a.mp4" muted playsinline data-start="9.2" data-duration="9.4" data-track-index="2"></video>
+      </div>
+      <div id="v7wrap" class="v3d" style="z-index:5; opacity:0;">
+        <video id="v7" class="clip" src="assets/PLACEHOLDER-3d-b.mp4" muted playsinline data-start="35.5" data-duration="4.5" data-track-index="2"></video>
+      </div>
+
+      <!-- ================= BEAT 1 : setup ================= -->
+      <section id="beat-1" class="clip" data-start="0" data-duration="4.4" data-transition="push-slide" data-track-index="1" style="z-index:70;">
+        <div id="tx-1" class="tx" data-rule="push-slide">
+          <div id="hl-1" class="b1-hl" data-rule="titlecard-reveal" style="z-index:5;">{{Your system is}} <em>{{a step behind.}}</em></div>
+          <div id="cam-beat-1" class="camera" data-rule="coordinate-target-zoom">
+            <div id="wh-1" class="card b1-wh" data-rule="press-release-spring">
+              <div class="bar"><span class="mono" style="color:var(--text);">{{source}} · {{table_name}}</span><span class="sp"></span>
+                <span class="chip">{{last sync}}</span>
+                <span class="chip">{{now}}&nbsp;<span id="clk-1" class="flip b1-clock" data-rule="discrete-text-sequence" style="--f:0;"><span>{{t0}}</span><span>{{t1}}</span></span></span>
+              </div>
+              <div class="b1-row b1-hd" style="top:84px;"><span class="b1-c1">{{col_1}}</span><span class="b1-c2">{{col_2}}</span><span class="b1-c3">{{col_3}}</span><span class="b1-c4">{{col_4}}</span></div>
+              <div id="r1-0" class="b1-row b1-r" style="top:140px;"><span class="b1-c1">{{id}}</span><span class="b1-c2">{{state}}</span><span class="b1-c3">{{value}}</span><span class="b1-c4">{{time}}</span></div>
+              <div id="r1-1" class="b1-row b1-r" style="top:210px;"><span class="b1-c1">{{id}}</span><span class="b1-c2">{{state}}</span><span class="b1-c3">{{value}}</span><span class="b1-c4">{{time}}</span></div>
+              <div id="r1-2" class="b1-row b1-r" style="top:280px;"><span class="b1-c1">{{id}}</span><span class="b1-c2">{{state}}</span><span class="b1-c3">{{value}}</span><span class="b1-c4">{{time}}</span></div>
+              <div id="r1-3" class="b1-row b1-r" style="top:350px;"><span class="b1-c1">{{id}}</span><span class="b1-c2">{{state}}</span><span class="b1-c3">{{value}}</span><span class="b1-c4">{{time}}</span></div>
+              <div id="r1-4" class="b1-row b1-r" style="top:420px;"><span class="b1-c1">{{id}}</span><span class="b1-c2">{{state}}</span><span class="b1-c3">{{value}}</span><span class="b1-c4">{{time}}</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 2 : turn ================= -->
+      <section id="beat-2" class="clip" data-start="3.95" data-duration="5.65" data-transition="blur-crossfade" data-track-index="1" style="z-index:60;">
+        <div id="tx-2" class="tx" data-rule="blur-crossfade">
+          <div id="cam-beat-2" class="camera" data-rule="multi-phase-camera">
+            <div id="db-2" class="card b2-db" data-rule="control-target-sync" style="--load:0;">
+              <div class="bar"><span class="mono" style="color:var(--text);">{{system}} · prod</span><span class="sp"></span><span class="lbl">{{metric}}</span></div>
+              <div class="b2-qr" style="top:84px;"><span class="b2-q1">{{row_a}}</span><span class="b2-q2 b2-lat"><span id="lt-a" class="flip" style="--th:0.15;"><span>{{a0}}</span><span>{{a1}}</span></span></span></div>
+              <div class="b2-qr" style="top:160px;"><span class="b2-q1">{{row_b}}</span><span class="b2-q2 b2-lat"><span id="lt-b" class="flip" style="--th:0.35;"><span>{{b0}}</span><span>{{b1}}</span></span></span></div>
+              <div class="b2-qr" style="top:236px;"><span class="b2-q1">{{row_c}}</span><span class="b2-q2 b2-lat"><span id="lt-c" class="flip" style="--th:0.55;"><span>{{c0}}</span><span>{{c1}}</span></span></span></div>
+              <div class="b2-meter"><div class="lbl">{{load}}</div><div class="b2-track"><div class="b2-fill"></div></div></div>
+            </div>
+            <div id="job-2" class="card b2-job" data-rule="press-release-spring">
+              <div class="bar"><span class="mono" style="color:var(--text);">{{the old way}}</span></div>
+              <div class="b2-sql"><span id="sql-2" class="b2-typ" style="width:0px;">{{step_one_command}};</span><br /></div>
+              <div class="b2-sql" style="top:170px;"><span id="sql-2b" class="b2-typ" style="width:0px;">{{second_step_command}};</span></div>
+              <div id="run-2" class="b2-run chip" style="opacity:0;"><span class="dot"></span>{{running N jobs}}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 3 : the mechanism (3D underneath) ================= -->
+      <section id="beat-3" class="clip" data-start="9.2" data-duration="9.6" data-transition="crossfade" data-track-index="1" style="z-index:50;">
+        <div id="tx-3" class="tx" data-rule="crossfade">
+          <div id="cam-beat-3" class="camera" data-rule="camera-journey">
+            <div id="t3-a" class="tag3" data-rule="depth-of-field-blur" style="left:150px; top:120px; opacity:0;"><i>01</i>{{part one}}</div>
+            <div id="t3-b" class="tag3" style="left:640px; top:740px; opacity:0;"><i>02</i>{{part two}}</div>
+            <div id="t3-c" class="tag3" style="left:640px; top:500px; opacity:0;"><i>03</i>{{what moves}}</div>
+            <div id="t3-d" class="tag3" style="left:1400px; top:440px; opacity:0;"><i>04</i>{{where}}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 4 : step 1 + 2 ================= -->
+      <section id="beat-4" class="clip" data-start="18.5" data-duration="7.8" data-transition="push-slide" data-track-index="1" style="z-index:40;">
+        <div id="tx-4" class="tx" data-rule="push-slide" style="opacity:0;">
+          <div id="cam-beat-4" class="camera" data-rule="camera-cursor-tracking">
+            <div id="set-4" class="appwin b4-win">
+              <div class="chrome"><i></i><i></i><i></i><div class="urlbar">{{app url}}</div></div>
+              <div class="side"><span class="mark"></span><b style="top:80px;"></b><b class="on" style="top:128px;"></b><b style="top:176px;"></b><b style="top:224px;"></b><b style="top:272px;"></b></div>
+              <div class="app-h">{{Screen title}}</div>
+              <div class="b4-stp" style="top:160px;"><b>1</b>{{Step one}}</div>
+              <div id="s4-0" class="b4-src b4-s" data-rule="grid-card-assemble" style="left:124px; --on:0;"><span class="ico"></span>{{Opt A}}<span class="b4-st">{{On}}</span></div>
+              <div id="s4-1" class="b4-src b4-s" style="left:438px;"><span class="ico"></span>{{Opt B}}</div>
+              <div id="s4-2" class="b4-src b4-s" style="left:752px;"><span class="ico"></span>{{Opt C}}</div>
+              <div id="s4-3" class="b4-src b4-s" style="left:1066px;"><span class="ico"></span>{{Opt D}}</div>
+              <div class="b4-stp" style="top:370px;"><b>2</b>{{Step two}}</div>
+              <div id="tb4-0" class="b4-tbl" style="top:440px; --on:0;"><span class="b4-box"></span><span class="b4-tn">{{item_one}}</span></div>
+              <div id="tb4-1" class="b4-tbl" style="top:504px; --on:0;"><span class="b4-box"></span><span class="b4-tn">{{item_two}}</span></div>
+              <div id="tb4-2" class="b4-tbl" style="top:568px; --on:0;"><span class="b4-box"></span><span class="b4-tn">{{item_three}}</span></div>
+              <div id="mk-4" class="b4-mask" data-rule="control-target-sync" style="--on:0;">
+                <div class="lbl">{{setting}}</div>
+                <div class="b4-mn">{{field.name}}</div>
+                <div class="b4-tog" id="tog-4"><i></i></div>
+                <div class="b4-mv"><span id="mv-4" class="flip"><span>{{before value}}</span><span style="color:var(--accent);">{{after value}}</span></span></div>
+              </div>
+              <div id="ring-4" class="ring" style="left:0; top:0; opacity:0;"></div>
+              <div id="cur-4" class="cur" data-rule="cursor-ui-demo" style="left:1200px; top:700px; opacity:0;">
+                <svg viewBox="0 0 34 44"><path d="M2 2 L2 36 L11 28 L17 42 L23 39 L17 26 L30 26 Z" fill="#EFEEED" stroke="#191919" stroke-width="2"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 5 : step 3, the press ================= -->
+      <section id="beat-5" class="clip" data-start="25.85" data-duration="6.95" data-transition="zoom-through" data-track-index="1" style="z-index:30;">
+        <div id="tx-5" class="tx" data-rule="zoom-through">
+          <div id="cam-beat-5" class="camera" data-rule="coordinate-target-zoom">
+            <div id="pipe-5" class="card b5-pipe">
+              <div class="b5-head"><div class="b5-title">{{Thing being set up}}</div><div class="b5-sub">{{source}} · {{N items}}</div></div>
+              <div id="dep-5" class="b5-dep" data-rule="cta-morph-press" style="--on:0;"><span class="b5-d1">{{Go}}</span><span class="b5-d2">● {{Running}}</span></div>
+              <div class="b5-row b5-hd" style="top:170px;"><span class="b5-a">{{Item}}</span><span class="b5-b">{{Count}}</span><span class="b5-c">{{Status}}</span></div>
+              <div class="b5-row" style="top:226px;"><span class="b5-a">{{item_one}}</span><span class="b5-b">{{count_1}}</span><span class="b5-c"><span id="st5-0" class="flip" data-rule="discrete-text-sequence" style="--f:0;"><span class="pill idle">{{Ready}}</span><span class="pill live">{{Live}}</span></span></span></div>
+              <div class="b5-row" style="top:306px;"><span class="b5-a">{{item_two}}</span><span class="b5-b">{{count_2}}</span><span class="b5-c"><span id="st5-1" class="flip" style="--f:0;"><span class="pill idle">{{Ready}}</span><span class="pill live">{{Live}}</span></span></span></div>
+              <div class="b5-row" style="top:386px;"><span class="b5-a">{{item_three}}</span><span class="b5-b">{{count_3}}</span><span class="b5-c"><span id="st5-2" class="flip" style="--f:0;"><span class="pill idle">{{Ready}}</span><span class="pill alt">{{Catching up}}</span></span></span></div>
+              <div id="cur-5" class="cur" style="left:1100px; top:420px; opacity:0;">
+                <svg viewBox="0 0 34 44"><path d="M2 2 L2 36 L11 28 L17 42 L23 39 L17 26 L30 26 Z" fill="#EFEEED" stroke="#191919" stroke-width="2"/></svg>
+              </div>
+            </div>
+            <div class="b5-dests">
+              <span id="d5-0" class="b5-dest b5-d" data-rule="press-release-spring" style="opacity:0;"><span class="ico"></span>{{Target A}}</span>
+              <span id="d5-1" class="b5-dest b5-d" style="opacity:0;"><span class="ico"></span>{{Target B}}</span>
+              <span id="d5-2" class="b5-dest b5-d" style="opacity:0;"><span class="ico"></span>{{Target C}}</span>
+              <span id="b5" class="b5-badge" style="opacity:0;">{{short proof line}}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 6 : evidence ================= -->
+      <section id="beat-6" class="clip" data-start="32.4" data-duration="3.5" data-transition="crossfade" data-track-index="1" style="z-index:20;">
+        <div id="tx-6" class="tx" data-rule="crossfade">
+          <div id="cam-beat-6" class="camera" data-rule="coordinate-target-zoom">
+            <div class="b6-ev">
+              <div id="ev-a" class="b6-h" data-rule="kinetic-beat-slam" style="opacity:0;">{{The claim, short.}}</div>
+              <div id="ev-b" class="b6-h2" style="opacity:0;">{{The contrast.}}</div>
+            </div>
+            <div id="lag-6" class="b6-tiles" style="opacity:0;">
+              <!-- supporting tiles are texture: the eye reads the highlighted one -->
+              <div data-texture>
+                <div class="b6-tile" style="left:0; top:0;"><div class="b6-tr"><span class="ico"></span><span class="b6-ln"></span><span class="ico"></span><span class="pill dotp">{{Live}}</span></div><div class="b6-tn">{{Example one}}</div><div class="b6-tl2">{{Metric}} <b>{{value}}</b></div></div>
+                <div class="b6-tile" style="left:0; top:180px;"><div class="b6-tr"><span class="ico"></span><span class="b6-ln"></span><span class="ico"></span><span class="pill dotp">{{Live}}</span></div><div class="b6-tn">{{Example two}}</div><div class="b6-tl2">{{Metric}} <b>{{value}}</b></div></div>
+                <div class="b6-tile" style="left:430px; top:180px;"><div class="b6-tr"><span class="ico"></span><span class="b6-ln"></span><span class="ico"></span><span class="pill dotp">{{Live}}</span></div><div class="b6-tn">{{Example three}}</div><div class="b6-tl2">{{Metric}} <b>{{value}}</b></div></div>
+              </div>
+              <div class="b6-tile b6-hi" style="left:430px; top:0;"><div class="b6-tr"><span class="ico"></span><span class="b6-ln"></span><span class="ico"></span><span class="pill dotp">{{Live}}</span></div><div class="b6-tn">{{Hero example}}</div><div class="b6-tl2">{{Metric}} <b><span id="n6" class="b6-num" data-rule="dataviz-countup" style="--v:0;"><span class="b6-p"></span></span>{{unit}}</b></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 7 : payoff (3D underneath) ================= -->
+      <section id="beat-7" class="clip" data-start="35.5" data-duration="4.5" data-transition="blur-crossfade" data-track-index="1" style="z-index:50;">
+        <div id="tx-7" class="tx" data-rule="blur-crossfade">
+          <div id="cam-beat-7" class="camera" data-rule="zoom-out-workspace-reveal">
+            <div id="t7-0" class="tag3 b7-t" data-rule="depth-scatter-assemble" style="left:120px; top:110px; opacity:0;">{{one}}</div>
+            <div id="t7-1" class="tag3 b7-t" style="left:320px; top:110px; opacity:0;">{{two}}</div>
+            <div id="t7-2" class="tag3 b7-t" style="left:490px; top:110px; opacity:0;">{{three}}</div>
+            <div id="t7-3" class="tag3 b7-t" style="left:700px; top:110px; opacity:0;"><i>→</i>{{into}}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BEAT 8 : thesis ================= -->
+      <section id="beat-8" class="clip" data-start="39.6" data-duration="4.9" data-track-index="1" style="z-index:10;">
+        <div id="cam-beat-8" class="camera" data-rule="multi-phase-camera">
+          <div class="b8-shapes">
+            <!-- {{brand shapes}}: four neutral blocks; replace with the brand's own shape vocabulary (keep class b8-sh + ids sh-n) -->
+            <div id="sh-0" class="b8-shp b8-sh" style="left:745px; opacity:0; background:var(--shape-a);"></div>
+            <div id="sh-1" class="b8-shp b8-sh" style="left:870px; opacity:0; background:var(--shape-b);"></div>
+            <div id="sh-2" class="b8-shp b8-sh" style="left:995px; opacity:0; background:var(--shape-c);"></div>
+            <div id="sh-3" class="b8-shp b8-sh" style="left:1120px; opacity:0; background:var(--shape-d);"></div>
+          </div>
+          <!-- {{wordmark}}: swap the spans for your SVG; keep class b8-wl + ids wl-n on each piece -->
+          <div id="wm-8" class="b8-wm" data-rule="logo-assemble-lockup">
+            <span id="wl-0" class="b8-wl">{{your</span><span id="wl-1" class="b8-wl">word</span><span id="wl-2" class="b8-wl">mark}}</span>
+          </div>
+          <div id="line-8" class="b8-line" style="opacity:0;">{{The one line you want remembered.}}</div>
+          <div id="cta-8" class="b8-cta" style="opacity:0;"><span class="b8-btn">{{Call to action}}</span><span class="b8-url">{{url}}</span></div>
+        </div>
+      </section>
+
+      <!-- ================= captions (VO lines; retime to your VO) ================= -->
+      <div id="cap-1" class="cap" data-start="0.35" data-duration="3.65">{{VO 1: the setup, the world as it is.}}</div>
+      <div id="cap-2" class="cap" data-start="4.49" data-duration="2.23">{{VO 2: the turn, first half}}</div>
+      <div id="cap-3" class="cap" data-start="6.72" data-duration="2.50">{{VO 2: the turn, second half.}}</div>
+      <div id="cap-4" class="cap" data-start="9.53" data-duration="3.01">{{VO 3: the mechanism, in one move.}}</div>
+      <div id="cap-5" class="cap" data-start="12.54" data-duration="3.94">{{VO 3: what that move does, concretely,}}</div>
+      <div id="cap-6" class="cap" data-start="16.48" data-duration="2.10">{{and the cost it avoids.}}</div>
+      <div id="cap-7" class="cap" data-start="18.88" data-duration="3.18">{{VO 4: step one.}}</div>
+      <div id="cap-8" class="cap" data-start="22.06" data-duration="3.60">{{VO 4: step two, and the detail that matters.}}</div>
+      <div id="cap-9" class="cap" data-start="26.19" data-duration="0.98">{{VO 5: then go.}}</div>
+      <div id="cap-10" class="cap" data-start="27.17" data-duration="3.71">{{VO 5: where the result lands,}}</div>
+      <div id="cap-11" class="cap" data-start="30.88" data-duration="1.40">{{and how fast.}}</div>
+      <div id="cap-12" class="cap" data-start="32.72" data-duration="2.60">{{VO 6: the claim. The contrast.}}</div>
+      <div id="cap-13" class="cap" data-start="35.78" data-duration="3.80">{{VO 7: what it means once it runs on its own.}}</div>
+
+      <!-- {{audio}}: add the mixed track here once audio/track.wav exists (see README.md, "Audio"). -->
+    </div>
+
+    <script>
+      // ONE ease system: entrances power3.out, camera power2.inOut, drifts sine.inOut.
+      // Choreography rules: README.md "The choreography rules" (all 9). The ones that set timings here:
+      //  1. The camera moves only while its content is still (exception: rule 4, a small element
+      //     may enter during a running full-frame camera move, as the 3D labels in beats 3 and 7 do).
+      //  2. The next scene animates only after the previous scene's tx has left.
+      //  3. A state change is ONE custom-property tween (--f, --on, --load, --v) on ONE element.
+      //  4. When two tweens must overlap, the bigger element's tween starts first.
+      //  5. Into and out of 3D: dip through the canvas, never crossfade over busy 2D.
+      //  6. A tx exit that carries the beat's transition starts at the next beat's data-start.
+      //  7. Read time: 0.3s per word (min 0.8s) after the entrance; supporting lists are data-texture.
+      //  8. Cursor and ring move with x/y only; the cursor enters from inside the settled frame.
+      //  9. Framing keeps readable content above ~980px (captions own the bottom).
+      // {{DATA}}: the numbers the tweens land on. Set them from the brand's own material.
+      const DATA = { countTo: 4 /* {{hero number the beat-6 count-up lands on}} */ };
+      const E = { in: "power3.out", cam: "power2.inOut", drift: "sine.inOut", press: "back.out(1.6)", type: (n) => "steps(" + n + ")" };
+      // F(px, py, S): camera transform that puts canvas point (px, py) at frame centre at scale S.
+      const F = (px, py, S) => ({ x: (960 - px) * S, y: (540 - py) * S, scale: S });
+      const tl = gsap.timeline({ paused: true });
+
+      // A click: place the ring with x/y, pulse it, then hide it in a zero-length set BEFORE the
+      // state change starts (the ring sits on the target, so overlapping would collide).
+      const click = (sel, x, y, at) => {
+        tl.set(sel, { x, y }, at);
+        tl.fromTo(sel, { opacity: 1, scale: 0.4 }, { opacity: 0.3, scale: 1.6, duration: 0.33, ease: "power2.out" }, at);
+        tl.set(sel, { opacity: 0 }, at + 0.33);
+      };
+
+      // ================= BEAT 1 (0 - 4.4) setup =================
+      tl.fromTo("#hl-1", { opacity: 0, y: 24, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: E.in }, 0.0);
+      tl.fromTo("#wh-1", { opacity: 0, y: 40, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: E.in }, 0.06);
+      tl.fromTo(".b1-r", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.07, ease: E.in }, 0.4);
+      tl.fromTo("#cam-beat-1", { ...F(960, 540, 1.0) }, { ...F(1240, 600, 1.12), duration: 1.2, ease: E.cam }, 1.1);
+      tl.to("#clk-1", { "--f": 1, duration: 0.2, ease: "power1.inOut" }, 2.3);
+      tl.to("#cam-beat-1", { ...F(1220, 605, 1.14), duration: 1.3, ease: E.drift }, 2.6);
+      tl.to("#tx-1", { x: -260, opacity: 0, duration: 0.45, ease: "power2.in" }, 3.95);
+
+      // ================= BEAT 2 (3.95 - 9.6) turn =================
+      tl.fromTo("#db-2", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: E.in }, 4.42);
+      tl.fromTo("#job-2", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: E.in }, 4.42);
+      tl.to("#sql-2", { width: 320, duration: 0.45, ease: E.type(21) }, 4.86);
+      tl.to("#sql-2b", { width: 360, duration: 0.45, ease: E.type(24) }, 5.34);
+      tl.fromTo("#run-2", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: E.in }, 5.82);
+      tl.fromTo("#cam-beat-2", { ...F(960, 540, 1.0) }, { ...F(606, 500, 1.2), duration: 0.8, ease: E.cam }, 6.16);
+      tl.to("#db-2", { "--load": 1, duration: 1.2, ease: "power2.out" }, 7.0);
+      tl.to("#cam-beat-2", { ...F(600, 515, 1.24), duration: 0.9, ease: E.drift }, 8.24);
+      tl.to("#tx-2", { opacity: 0, filter: "blur(16px)", duration: 0.4, ease: "power1.in" }, 9.2);
+
+      // ================= BEAT 3 (9.2 - 18.8) mechanism, 3D clip underneath =================
+      // dip in: tx-2 has left (9.6), THEN the wrapper fades up, THEN the camera starts.
+      tl.to("#v3wrap", { opacity: 1, duration: 0.3, ease: "power1.out" }, 9.6);
+      tl.fromTo("#cam-beat-3", { scale: 1.0 }, { scale: 1.03, duration: 7.83, ease: "none" }, 9.92);
+      const tag = (id, a, b) => {
+        tl.fromTo(id, { opacity: 0, filter: "blur(10px)", y: 10 }, { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.5, ease: E.in }, a);
+        tl.to(id, { opacity: 0, duration: 0.3, ease: "power1.in" }, b);
+      };
+      tag("#t3-a", 9.95, 11.6);
+      tag("#t3-b", 11.2, 14.3);
+      tag("#t3-c", 12.6, 15.6);
+      tag("#t3-d", 15.9, 17.45);
+      // dip out: labels and camera are done (17.75), THEN the wrapper fades to canvas,
+      // THEN tx-3 carries the crossfade inside beat 4's overlap window.
+      tl.to("#v3wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 17.8);
+      tl.to("#tx-3", { opacity: 0, duration: 0.3, ease: "power1.in" }, 18.5);
+
+      // ================= BEAT 4 (18.5 - 26.3) step 1 + 2 =================
+      tl.to("#tx-4", { opacity: 1, duration: 0.35, ease: "power1.out" }, 18.8);
+      tl.fromTo(".b4-s", { opacity: 0, y: 24, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, stagger: 0.08, ease: E.in }, 19.15);
+      tl.fromTo("#cam-beat-4", { ...F(960, 470, 1.0) }, { ...F(700, 420, 1.3), duration: 0.5, ease: E.cam }, 19.8);
+      // the cursor enters from a point already inside the settled frame (never from offscreen)
+      tl.fromTo("#cur-4", { opacity: 0, x: -200, y: -150 }, { opacity: 1, x: -930, y: -433, duration: 0.45, ease: E.cam }, 20.3);
+      click("#ring-4", 238, 235, 20.76);
+      tl.to("#s4-0", { "--on": 1, duration: 0.2, ease: E.in }, 21.1);
+      tl.to("#cam-beat-4", { ...F(640, 620, 1.3), duration: 0.5, ease: E.cam }, 21.3);
+      tl.to("#cur-4", { x: -1060, y: -230, duration: 0.4, ease: E.cam }, 21.82);
+      tl.to("#tb4-0", { "--on": 1, duration: 0.12 }, 22.25);
+      tl.to("#tb4-1", { "--on": 1, duration: 0.12 }, 22.4);
+      tl.to("#tb4-2", { "--on": 1, duration: 0.12 }, 22.55);
+      tl.to("#cam-beat-4", { ...F(1100, 700, 1.35), duration: 0.5, ease: E.cam }, 22.7);
+      tl.to("#cur-4", { x: 162, y: -186, duration: 0.38, ease: E.cam }, 23.22);
+      click("#ring-4", 1330, 482, 23.62);
+      tl.to("#mk-4", { "--on": 1, duration: 0.25, ease: E.in }, 23.97);
+      tl.to("#cam-beat-4", { ...F(1080, 690, 1.38), duration: 1.6, ease: E.drift }, 24.24);
+      tl.to("#tx-4", { x: -260, opacity: 0, duration: 0.45, ease: "power2.in" }, 25.85);
+
+      // ================= BEAT 5 (25.85 - 32.8) step 3, the press =================
+      tl.fromTo("#cam-beat-5", { ...F(960, 460, 1.0) }, { ...F(1480, 360, 1.5), duration: 0.5, ease: E.cam }, 26.32);
+      tl.fromTo("#cur-5", { opacity: 0, x: 0, y: 0 }, { opacity: 1, x: 230, y: -340, duration: 0.4, ease: E.cam }, 26.85);
+      tl.to("#dep-5", { keyframes: [{ scale: 0.94, duration: 0.1 }, { scale: 1, duration: 0.22, ease: E.press }] }, 27.27);
+      tl.to("#dep-5", { "--on": 1, duration: 0.3, ease: E.in }, 27.6);
+      tl.to("#cam-beat-5", { ...F(960, 420, 1.2), duration: 0.7, ease: E.cam }, 28.15);
+      tl.to("#st5-0", { "--f": 1, duration: 0.2 }, 28.9);
+      tl.to("#st5-1", { "--f": 1, duration: 0.2 }, 29.12);
+      tl.to("#st5-2", { "--f": 1, duration: 0.2 }, 29.34);
+      tl.fromTo(".b5-d", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.22, ease: E.in }, 29.58);
+      tl.fromTo("#b5", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: E.in }, 30.25);
+      tl.to("#cam-beat-5", { ...F(940, 440, 1.22), duration: 1.6, ease: E.drift }, 30.6);
+      tl.to("#tx-5", { scale: 1.3, opacity: 0, filter: "blur(16px)", duration: 0.4, ease: "power2.in" }, 32.4);
+
+      // ================= BEAT 6 (32.4 - 35.9) evidence =================
+      tl.fromTo("#ev-a", { opacity: 0, scale: 1.3, filter: "blur(12px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.38, ease: "expo.out" }, 32.82);
+      tl.fromTo("#lag-6", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: E.in }, 33.22);
+      tl.to("#n6", { "--v": DATA.countTo, duration: 0.55, ease: "power2.out" }, 33.65);
+      tl.fromTo("#ev-b", { opacity: 0, scale: 1.3, filter: "blur(12px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, 33.9);
+      tl.fromTo("#cam-beat-6", { ...F(960, 540, 1.0) }, { ...F(980, 560, 1.04), duration: 0.9, ease: E.drift }, 34.56);
+      tl.to("#tx-6", { opacity: 0, duration: 0.4, ease: "power1.in" }, 35.5);
+
+      // ================= BEAT 7 (35.5 - 40.0) payoff, 3D clip underneath =================
+      tl.to("#v7wrap", { opacity: 1, duration: 0.3, ease: "power1.out" }, 35.9);
+      tl.fromTo("#cam-beat-7", { scale: 1.06 }, { scale: 1.0, duration: 2.98, ease: "power2.out" }, 36.22);
+      tl.fromTo(".b7-t", { opacity: 0, z: -400, scale: 0.6, filter: "blur(8px)" }, { opacity: 1, z: 0, scale: 1, filter: "blur(0px)", duration: 0.5, stagger: 0.12, ease: E.in, transformPerspective: 800 }, 36.3);
+      // dip out: camera done (39.2), wrapper fades to canvas, THEN tx-7 leaves at beat 8's start.
+      tl.to("#v7wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 39.25);
+      tl.to("#tx-7", { opacity: 0, filter: "blur(16px)", duration: 0.4, ease: "power1.in" }, 39.6);
+
+      // ================= BEAT 8 (39.6 - 44.5) thesis; animates after tx-7 has left (40.0) =================
+      tl.fromTo("#cam-beat-8", { scale: 1.05 }, { scale: 1.0, duration: 1.5, ease: E.cam }, 40.0);
+      tl.fromTo(".b8-sh", { opacity: 0, y: 40, scale: 0.6 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, stagger: 0.08, ease: E.press }, 40.05);
+      tl.fromTo("#wm-8", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: E.in }, 40.25);
+      tl.fromTo(".b8-wl", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.07, ease: E.in }, 40.3);
+      tl.fromTo("#line-8", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: E.in }, 41.0);
+      tl.fromTo("#cta-8", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: E.in }, 41.8);
+      tl.to("#cam-beat-8", { scale: 1.02, duration: 2.0, ease: E.drift }, 42.3);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

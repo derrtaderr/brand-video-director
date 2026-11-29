@@ -1,0 +1,48 @@
+/* Synthetic fixture: the design tokens of Ossaby, a fictional ledger-reconciliation brand.
+   Shaped like a real site's compiled CSS (one custom property per :root block, hex first,
+   then lab() re-declarations, then a dark-theme override), but every value is invented. */
+:root{--ossaby-brand-palette-pine:#0b6e4f}
+:root{--ossaby-brand-palette-citron:#d4e157}
+:root{--ossaby-brand-palette-heather:#b9a3e8}
+:root{--ossaby-brand-palette-mist:#d9ccf5}
+:root{--ossaby-brand-palette-coral:#e0674f}
+:root{--ossaby-brand-palette-plum:#8f4f9e}
+:root{--ossaby-brand-palette-slate:#3a4f66}
+:root{--ossaby-brand-palette-sand:#efe6c8}
+:root{--ossaby-brand-palette-bark:#4a3a28}
+:root{--ossaby-brand-palette-sage:lab(77.5% -22.4 9.1)}
+:root{--ossaby-surface-app:#f7f7f5}
+:root{--ossaby-surface-canvas:#fff}
+:root{--ossaby-surface-default:#fff}
+:root{--ossaby-surface-card:#fff}
+:root{--ossaby-surface-raised:#fff}
+:root{--ossaby-surface-panel:#1f2228}
+:root{--ossaby-surface-inverse:#26221e}
+:root{--ossaby-surface-scrim:#1a1a1a24}
+:root{--ossaby-ink-default:#20242b}
+:root{--ossaby-ink-muted:#5a606b}
+:root{--ossaby-ink-subtle:#7d838d}
+:root{--ossaby-ink-disabled:#b6b8bc}
+:root{--ossaby-ink-inverse:#fff}
+:root{--ossaby-border-default:#1a1a1a1c}
+:root{--ossaby-border-strong:#d3d4d6}
+:root{--ossaby-focus-ring:#16181c}
+:root{--ossaby-overlay-scrim:#00000080}
+:root{--ossaby-action-hover:#1a1a1a0a}
+:root{--ossaby-status-success-base:#2bb35f}
+:root{--ossaby-status-error-base:#e5484d}
+:root{--ossaby-status-warning-base:#f2a51a}
+:root{--ossaby-status-info-base:#1f7ae0}
+:root{--ossaby-chart-series1:#2f7fb0}
+:root{--ossaby-chart-series2:#7a6cf0}
+:root{--ossaby-radius-card:12px}
+:root{--ossaby-weight-bold:600}
+:root{--ossaby-surface-canvas:lab(100% 0 0)}
+:root{--ossaby-surface-app:lab(97.1% 0 0)}
+:root{--ossaby-ink-inverse:lab(100% 0 0)}
+:root{--ossaby-border-default:lab(9.3% 0 0/.11)}
+:root{--ossaby-overlay-scrim:lab(0% 0 0/.5)}
+:root{--ossaby-surface-canvas:#14161a}
+@font-face{font-family:quillon;src:url(../media/QuillonVF-s.p.0a1b2c-d3e4f5.woff2)format("woff2")}
+@font-face{font-family:ledgerserif;src:url(../media/LedgerSerif-Regular.4f5e6d7c8b.woff2)format("woff2")}
+.btn{background:var(--ossaby-brand-palette-pine);color:var(--ossaby-ink-inverse)}

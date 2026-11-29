@@ -1,0 +1,188 @@
+{
+  "$comment": "stream-from-log: a production stack feeds a transaction log that streams copies onto a destination platform. Validated by kit/runner-core.mjs (a JSON-schema subset: type, required, properties, items, minimum, maximum, minItems, maxItems, pattern, additionalProperties false) plus the cross-field rules in crossChecks.",
+  "type": "object",
+  "required": [
+    "palette",
+    "shots",
+    "checkpoints"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "palette": {
+      "type": "object",
+      "required": [
+        "canvas",
+        "source",
+        "log",
+        "accent",
+        "destination",
+        "coral"
+      ],
+      "properties": {
+        "canvas": {
+          "$ref": "#hex",
+          "description": "world and background"
+        },
+        "source": {
+          "$ref": "#hex",
+          "description": "the production stack blocks"
+        },
+        "log": {
+          "$ref": "#hex",
+          "description": "the light stripe of the log ribbon (the dark stripe is derived)"
+        },
+        "accent": {
+          "$ref": "#hex",
+          "description": "log edges and the top of each travelling copy"
+        },
+        "destination": {
+          "$ref": "#hex",
+          "description": "top of the destination platform"
+        },
+        "coral": {
+          "$ref": "#hex",
+          "description": "the scan ring and scan flashes"
+        },
+        "accentDeep": {
+          "$ref": "#hex",
+          "description": "optional: bottom of each travelling copy's gradient"
+        },
+        "commit": {
+          "$ref": "#hex",
+          "description": "optional: the flash on a stack block when it commits (default accent)"
+        },
+        "stored": {
+          "$ref": "#hex",
+          "description": "optional: rows already stored on the platform"
+        },
+        "destinationDeep": {
+          "$ref": "#hex",
+          "description": "optional: bottom of the platform gradient"
+        },
+        "floor": {
+          "$ref": "#hex",
+          "description": "optional: the floor (default canvas, lifted slightly)"
+        },
+        "pulse": {
+          "$ref": "#hex",
+          "description": "optional: the calm neutral pulse on idle blocks"
+        }
+      },
+      "additionalProperties": false
+    },
+    "shots": {
+      "type": "object",
+      "required": [
+        "mechanism",
+        "payoff"
+      ],
+      "properties": {
+        "mechanism": {
+          "type": "object",
+          "required": [
+            "frames",
+            "commits",
+            "scanUntil",
+            "logStart"
+          ],
+          "properties": {
+            "frames": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 1800
+            },
+            "commits": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "scanUntil": {
+              "type": "integer",
+              "minimum": 9,
+              "description": "the coral scan ring sweeps the stack until this frame; at least 9, at most logStart"
+            },
+            "logStart": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "payoff": {
+          "type": "object",
+          "required": [
+            "frames",
+            "lanes"
+          ],
+          "properties": {
+            "frames": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 1800
+            },
+            "lanes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3,
+              "description": "stacks feeding the platform; at most 3, the payoff camera frames three"
+            },
+            "commits": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "labels": {
+      "type": "object",
+      "additionalType": "string"
+    },
+    "checkpoints": {
+      "type": "object",
+      "additionalType": "array",
+      "properties": {
+        "mechanism": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "payoff": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hex": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "patternName": "a #rrggbb hex colour"
+    }
+  },
+  "additionalProperties": false
+}

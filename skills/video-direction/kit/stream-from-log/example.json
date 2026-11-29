@@ -1,0 +1,66 @@
+{
+  "name": "example-stream-from-log",
+  "palette": {
+    "canvas": "#191919",
+    "source": "#2b2b2b",
+    "log": "#3c3c3c",
+    "accent": "#8ed1b1",
+    "destination": "#c49ff4",
+    "coral": "#db563f",
+    "accentDeep": "#077454",
+    "commit": "#6fe0ad",
+    "stored": "#9d7fc4",
+    "destinationDeep": "#5a3f78",
+    "floor": "#1d1d1d",
+    "pulse": "#6a6a6a"
+  },
+  "shots": {
+    "mechanism": {
+      "frames": 282,
+      "commits": [
+        100,
+        128,
+        156,
+        186,
+        214
+      ],
+      "scanUntil": 36,
+      "logStart": 36
+    },
+    "payoff": {
+      "frames": 135,
+      "lanes": 3,
+      "commits": [
+        1,
+        11,
+        21,
+        35,
+        45,
+        55,
+        69,
+        79,
+        89,
+        103
+      ]
+    }
+  },
+  "labels": {
+    "source": "Production database",
+    "log": "Transaction log",
+    "destination": "Warehouse"
+  },
+  "checkpoints": {
+    "mechanism": [
+      16,
+      60,
+      150,
+      275
+    ],
+    "payoff": [
+      1,
+      70,
+      135
+    ]
+  },
+  "seed": 7
+}

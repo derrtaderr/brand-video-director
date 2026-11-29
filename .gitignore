@@ -13,3 +13,9 @@
 
 # HyperFrames tooling output (animation-map, snaps, compiled). Never committed.
 **/.hyperframes/
+
+# Python bytecode (Blender writes it when a kit build.py imports common.py)
+__pycache__/
+
+# Superpowers planning scratch
+.superpowers/

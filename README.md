@@ -8,7 +8,7 @@ A Claude Code plugin that gives AI-made brand videos a director, so they stop lo
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude%20Code-plugin-F97316" alt="A Claude Code plugin"> <img src="https://img.shields.io/badge/version-0.3.2-8B949E" alt="Version 0.3.2"> <img src="https://img.shields.io/badge/renders%20with-HyperFrames-8B949E" alt="Renders with HyperFrames"> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-F97316" alt="A Claude Code plugin"> <img src="https://img.shields.io/badge/version-0.4.0-8B949E" alt="Version 0.4.0"> <img src="https://img.shields.io/badge/renders%20with-HyperFrames-8B949E" alt="Renders with HyperFrames"> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer">
 </p>
 
 <table>
@@ -93,6 +93,23 @@ subscription.
 3. **Pick A or B.** It builds, runs the critics, renders, and hands you the MP4 path
    plus a QC summary.
 
+## The gates a first cut has to pass
+
+Since 0.4.0 each of these is a step the skill runs and a script that can fail it, so the
+first cut you see has already been through them.
+
+- **Real product capture.** For a real company, `scrape.mjs` captures the site's tokens, logo, icons and screens before the treatment (the capture uses headless Chrome at its macOS install path; pass `--chrome <path>` elsewhere), `brand-from-scrape.mjs` seeds the brand file from it, and every interface scene is built from that capture.
+- **The 3D rule.** 3D only for what a screen cannot show, one object shown twice, with a written line per 3D beat naming the claim it proves.
+- **VO check.** `vo-check.mjs` transcribes every voiceover line and fails one whose brand or key term comes back misheard.
+- **3D kit.** `kit/run.mjs` renders 3D beats from a spec in headless Blender, with the timing and emission rules enforced, instead of by hand.
+- **Starter composition.** `templates/explainer-16x9` is a 16:9 explainer that already passes the build gates, with its choreography rules written down.
+- **CSS collision gate.** `css-collision.mjs` fails a class or id styled twice with different rules, the bug where one scene restyles another.
+- **Unfilled gate.** `unfilled.mjs` fails any placeholder left from the template.
+- **Sound design and mastering.** `sfx.mjs` builds a cue-timed effects bus from your own ElevenLabs key, and `mix.mjs` masters voice, bed and effects to -14 LUFS and fails on dead air.
+- **Full stills.** `stills-plan.mjs --full` and `contact-sheet.mjs` put every beat, transition and 3D clip from the first frame to the last on contact sheets, re-pulled in full after every change.
+- **Gate receipts.** Each skippable gate writes a receipt when it passes, and `review-pack.mjs` will not build a review while one the piece needs is missing.
+- **Second review.** `review-pack.mjs` hands the sheets of the unbaked render to a fresh reviewer that never saw the brief, and `review-verdict.mjs` passes the film only on a clean ledger against every known failure. The poster is baked and the ledger row written only after that PASS.
+
 ## Audio (optional)
 
 Videos render **silent by default**, with a one-line note on the render telling you how to
@@ -106,10 +123,11 @@ by accident without saying so. Two ways to add sound:
   doctor` lists both; they light up once the local dependencies are installed. Free, and
   nothing leaves your machine.
 - **Bring your own ElevenLabs key (the studio upgrade).** Set `ELEVENLABS_API_KEY` in your
-  environment and the skill generates studio voiceover or scored music for you, masters it
-  to broadcast loudness, and drops it into the piece before the render. It runs locally in
-  your own session against your own key. The key is never bundled with this plugin, never
-  read from a file, and never sent anywhere but ElevenLabs. No key set means this tier
+  environment, or point the skill at a key file of your own, and the skill generates studio
+  voiceover, sound effects or scored music for you, masters it to broadcast loudness, and
+  drops it into the piece before the render. It runs locally in your own session against
+  your own key. The key comes only from that variable or the file you point at; it is never
+  bundled with this plugin, never committed, and never sent anywhere but ElevenLabs. No key set means this tier
   stays off and the free local path is the default. Any other provider works the manual
   way too, generate the track yourself and save it into `composition/audio/`.
 
@@ -151,7 +169,7 @@ With that green, run `/brand-init` to build your brand and make your first video
 
 ## Running the tests
 
-From the plugin root, `node --test 'skills/video-direction/scripts/**/*.test.mjs' 'tests/*.test.mjs'` runs the skill's scripts and the README contract.
+From the plugin root, `node --test 'skills/video-direction/scripts/**/*.test.mjs' 'skills/video-direction/kit/*.test.mjs' 'tests/*.test.mjs'` runs the skill's scripts, the 3D kit's runner, the skill contract and the README contract. A few integration tests read a real finished piece, which does not ship; they skip, saying why, unless `VD_SAMPLE_PIECE` points at a finished piece folder (`composition/`, `vo/`, `sfx/`, `renders/` holding at least one `.mp4`; the newest is used). `VD_SAMPLES` points at a folder holding `beds/synthwave-bed-raw.mp3` (a music bed at least 34s long) for the mix test, and `VD_SAMPLE_TERMS` optionally sets the comma-separated brand terms the VO check expects heard. `skills/video-direction/scripts/fixtures/samples.mjs` describes both.
 
 ## Status
 

@@ -33,13 +33,14 @@ there is nothing to install ahead of time beyond Node 22+ and ffmpeg.
 
 | Direction stage | HyperFrames handoff |
 |---|---|
+| 0. Scrape | No HyperFrames step. For a real company, the capture (`scripts/scrape.mjs`) and the brand file it seeds (`scripts/brand-from-scrape.mjs`) land on disk before the treatment; every `[ui]` beat is later built from that capture. Pipeline step 0 has the commands. |
 | 1. Treatment | Becomes the brief. HyperFrames' intent interview / `BRIEF.md` is already answered by your treatment — hand it over instead of re-interviewing from scratch. |
 | 2. Style direction | Picks the workflow route. Short motion-first card → the motion-graphics route; longer narrative/product film → the product-launch route. When unsure, take the LIGHTER route and build directly against the composition contract rather than running heavy narrative ceremony. |
 | 3. Boardomatic | The beat table drives the composition's timeline (clip timing, cuts on beat/VO boundaries). |
 | 3b. Choreography | Each beat's Camera / Entrance / State change / Transition out names a recipe: `hyperframes-animation` rules (`rules/<name>.md`), blueprints (`blueprints/<id>.md`) or a transition. The build instantiates exactly those. |
 | 4. Styleframes | Scaffold first (`npx hyperframes init` inside the piece's `composition/` folder — note `init` may nest a subfolder named after the project; check where it put the files and flatten them into `composition/` if it did), build the still frame, render it with `npx hyperframes snapshot` (skip `check` on deliberate stills — it flags motionless frames), then Read the image and art-direct it. |
-| 5. Build | Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
-| 6. QC | **Render with `npx hyperframes render`** for the MP4, then extract stills at each beat and at each transition's midpoint (`scripts/stills-plan.mjs` names the timestamps) and verify against the delivery spec. Then run the blank-still gate: `node <plugin>/skills/video-direction/scripts/stills-check.mjs <the stills folder>`. A still that reads BLANK is a beat that rendered nothing; fix the composition and re-render before presenting. A deliberate black hold is named with `--allow`. Then the pixel motion gate on the MP4 itself: `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md` (pipeline step 6 has the rules). |
+| 5. Build | For a Mechanism Explainer, or any narrative piece with product UI and a 3D beat, start from the collision-safe starter at `templates/explainer-16x9` (its README carries the nine choreography rules); render each 3D beat with the kit, `node <plugin>/skills/video-direction/kit/run.mjs <type> <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`. Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then the two source gates:** `node <plugin>/skills/video-direction/scripts/css-collision.mjs video-work/<slug>/composition` and `node <plugin>/skills/video-direction/scripts/unfilled.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
+| 6. QC | **Render with `npx hyperframes render`** for the MP4, then the stage-6 checklist in this order: `scripts/stills-plan.mjs --full` and extract every still, `scripts/contact-sheet.mjs --plan` (read every sheet), `scripts/stills-check.mjs` (blank stills), `scripts/motion-pixels.mjs` (frozen picture), `scripts/review-pack.mjs` on the unbaked render (it also checks the gate receipts), the second review on a fresh subagent, `scripts/review-verdict.mjs` on its reply, and only on PASS `scripts/bake-poster.mjs` and then the one ledger row. Pipeline step 6 has the commands. |
 
 If a HyperFrames command fails, re-run `npx hyperframes doctor` and `npx hyperframes
 check`, and report the finding with its fix rather than a raw stack trace. Note:
@@ -99,12 +100,26 @@ user add it (via `/brand-init`, or by hand — see the template). Examples:
 
 ## Where artifacts live
 
-One folder per piece: `video-work/<slug>/`. Inside it (note: HyperFrames may write renders into `composition/renders/` — copy the FINAL file up to the piece's `renders/` so deliverables live in one place):
+One folder per piece: `video-work/<slug>/`. Inside it (note: HyperFrames may write renders into `composition/renders/` — copy the FINAL file up to the piece's `renders/` so deliverables live in one place). Every command in this skill runs from the project root, so every path in it is written from there, `video-work/<slug>/...`:
 
+- `scrape/` — the stage-0 capture of the real product (tokens, logo, icons, full-page
+  slices, `manifest.json`). `review-pack.mjs` hands it to the second reviewer as the F1
+  reference.
 - `treatment.md`, `style.md`, `boards.md` — the direction docs (treatment, the stage-2
   style direction, and the boardomatic).
+- `vo/` — one audio file per VO line plus `lines.json` (the script `vo-check.mjs` and the
+  reviewer read).
 - `styleframes/` — the still-frame explorations (A/B pairs).
-- `composition/` — the HyperFrames project (index.html, assets).
+- `sfx/` — the sound library (`library.json`, one mp3 per sound) and `sfx-bus.wav`;
+  `sfx.json` (the cue list) and `mix.json` (the master plan) sit beside `boards.md`.
+- `3d/` — kit renders (`<shot>.mp4` and checkpoint stills) before they are copied into
+  `composition/assets/`.
+- `composition/` — the HyperFrames project (index.html, assets, `audio/track.wav`).
+- `stills/`, `sheets/` — the QC stills and their contact sheets.
+- `receipts/` — one `<gate>.json` per gate that passed (`css-collision`, `unfilled`, `kit`,
+  `vo-check`, `mix`, `motion-floor`, `motion-pixels`), written by the gates themselves with the sha256 of what they judged,
+  deleted when the gate fails, and checked by `review-pack.mjs`.
+- `review/` — the second-review pack `review-pack.mjs` writes (cleared on every run).
 - `renders/` — the final MP4 and poster.
 
 A skeleton for the per-piece direction docs (the `treatment.md`, `style.md`, and
@@ -131,10 +146,39 @@ thinking it hung. Renders longer than ~60s should surface progress.
 
 ## The pipeline (produce each artifact in order; each gates the next)
 
+0. **Scrape** (any real company: the user's own product, a client, a named tool). Before
+   the treatment, capture the real product:
+   `node <plugin>/skills/video-direction/scripts/scrape.mjs <url> --out video-work/<slug>/scrape --name <Brand>`.
+   The full-page capture runs headless Chrome from its macOS install path
+   (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`); anywhere else, or for
+   Chromium, pass `--chrome <path to the browser binary>`. A missing browser is a FAIL that
+   names the path it tried.
+   It writes the tokens, the logo, the icons, a full-page capture with slices, and a
+   `manifest.json` whose `hasProductVisuals` says whether a product screen was found. It
+   FAILs when nothing was captured; a fail is fixed (a different URL, the app's own page,
+   `--confirm-visuals` after reading the slices yourself), never skipped. When there is no
+   `motion-brand.md` yet, seed one from the capture:
+   `node <plugin>/skills/video-direction/scripts/brand-from-scrape.mjs video-work/<slug>/scrape --name <Brand> --out motion-brand.md`
+   (accent and CTA ranked by how much the site uses them), then read it and correct what
+   the capture could not know. **Every `[ui]` beat is built from this capture** (its
+   tokens, its icons, its real layout from the slices), never an invented interface; the
+   second review's F1 compares the frames against it. A fictional brand (the bundled
+   example) has nothing to scrape; say so in one line and skip.
 1. **Treatment** — one paragraph: the ONE idea, the arc, runtime budget, audio mode,
-   destination list. Audio mode follows the brand file (see **Audio precedence**). If
+   destination list. Write the audio mode under its own label, `**Audio mode.** VO` (or
+   `music` / `silent`), in `treatment.md`; review-pack reads that label. Audio mode follows
+   the brand file (see **Audio precedence**). If
    the message type is ambiguous, pick per the brand's selection rules; if there are
    none, pick the closest style and say why. Do not ask.
+   **The 3D rule.** 3D is only for what a screen cannot show (a mechanism inside a system,
+   data moving between places), never a decoration on something a UI beat could show.
+   One object, one meaning, shown twice: the mechanism beat introduces it and the payoff
+   returns the same object, so the viewer recognises it. 3D sits mid-video, never as the
+   opener (the hook is the product or the claim). The cut test: if the 3D beat could be
+   cut and the argument still lands, cut it. **Concept check:** under the treatment, write
+   one line per 3D beat naming the VO claim it proves ("beat 3 proves *changes stream as
+   they happen*") and confirm the claim's subject stays in frame for the whole beat; a
+   claim whose subject leaves the frame fails F2 in the second review.
 2. **Style direction** — name the style from the roster, list the 2–3 signature moves
    this video uses, and note the variant axes chosen (so repeat videos vary
    deliberately). This pick also selects the HyperFrames workflow route. Read the
@@ -147,7 +191,21 @@ thinking it hung. Renders longer than ~60s should surface progress.
 3. **Boardomatic** — the beat table: one row per beat with start time, role, and
    content. Run the **structure check** for the style's kind (below) before timing.
    Music-driven pieces choose the actual track NOW (cuts land on beats); VO pieces lock
-   the script now.
+   the script now, then generate the VO now too (one `<id>.mp3` per line into
+   `video-work/<slug>/vo/`, with `vo/lines.json` as `{"lines":[{"id","text"}]}` holding the
+   script as written, via `references/audio-elevenlabs.md` or the keyless tier), so the
+   boards are timed to real line lengths rather than guesses. **Then the VO check:**
+   `node <plugin>/skills/video-direction/scripts/vo-check.mjs video-work/<slug>/vo --lines video-work/<slug>/vo/lines.json --terms "<Brand>,<key terms>" --piece video-work/<slug>`
+   (`--piece` is required here: `composition/` does not exist yet at stage 3, so the gate
+   cannot find the piece on its own and would print `no receipt: piece not found, pass --piece`).
+   It transcribes every line with `whisper-cli` (model at
+   `~/.cache/whisper-models/ggml-small.en.bin`) and FAILs a line whose brand or key term
+   comes back misheard, matching whole tokens, so "Oss-aby" for "Ossaby" fails. Respell the term
+   phonetically in that line's TTS input only (`lines.json` keeps the real spelling),
+   regenerate the line, and re-run until PASS. A PASS writes `receipts/vo-check.json` in
+   the piece. `not measured` (no whisper) is a fail;
+   install it rather than skip, because a misheard brand name is the cheapest error to
+   ship and the most embarrassing.
 3b. **Choreography** (stage 3b, the Motion Designer) — fill the four motion columns of the
    beat table (Camera, Entrance, State change, Transition out) with names from
    `references/motion-vocabulary.md`. Begin any beat that shows an interface with `[ui]` in
@@ -173,21 +231,72 @@ thinking it hung. Renders longer than ~60s should surface progress.
    type, accent, styles/roster — infer it from what they said). Track the count; it is
    the `rerolls` value QC's telemetry reports. In solo-user mode the pick is a
    self-review, but the bound still caps re-renders.
-5. **Build** — the composition, per the build contract below. **Audio sub-step (before
-   the final render):** score the piece per the Audio precedence tiers. If a track is
-   already in `composition/audio/`, use it. Else if the treatment's audio mode is vo or
-   music AND `ELEVENLABS_API_KEY` is set, generate and master the track via
-   `references/audio-elevenlabs.md`, then place it in `composition/audio/` so the render
-   picks it up. Else fall back to keyless-local (`npx hyperframes tts` / MusicGen) or
-   silent per the brand file. Any generation failure falls back and never blocks the
-   render. Record the mode that actually shipped (vo / music / silent) for QC.
-   **Before any render, three gates in this order.** First `npx hyperframes check`. Then the
-   motion critic: `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece
-   video-work/<slug> --brand motion-brand.md --ledger style-ledger.md`. A FAIL, including `not measured`, means the
+5. **Build** — the composition, per the build contract below.
+   **Start from the starter, not a blank file.** A Mechanism Explainer, or any narrative
+   16:9 piece with product UI and a 3D beat, copies `templates/explainer-16x9` into the
+   piece (its README has the copy commands and the replace order) and keeps its structure.
+   The starter ships passing `hyperframes check`, `css-collision.mjs` and the motion critic,
+   and its README's nine choreography rules are why; read them before moving a tween.
+   **3D beats come from the kit**, never hand-built in Blender:
+   `node <plugin>/skills/video-direction/kit/run.mjs <type> <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`
+   (headless Blender; types and spec rules in `kit/README.md`; `stream-from-log` is built).
+   The spec's palette comes from `motion-brand.md`. Read every checkpoint still it writes,
+   run `stills-check.mjs` on each stills folder, then copy the shot MP4s into
+   `composition/assets/` under the names the composition's `<video>` clips point at. Two
+   kit rulings: emission on anything continuous (lines, trails, the log, surfaces) stays at
+   or under 1.0, and only a momentary flash (a commit, the scan sweep) may peak at 2.2; in
+   the mechanism shot every copy must land inside the shot, while in the payoff copies may
+   still be in flight at the end because the stream is the point. `validateSpec` enforces
+   the landing rule. A full render (no `--frames`, `--samples` or `--shot`) writes
+   `receipts/kit.json`; a fast partial render is a test and writes none.
+   **Audio sub-step (before the final render).** One rule covers every tier: a finished
+   drop-in track already in `composition/audio/` is used as-is and skips the mix (and its
+   receipt); otherwise the audio is built here, the stage-3 VO lines (or the tier's
+   generated bed or music) feed `video-work/<slug>/mix.json`, and **`scripts/mix.mjs` always masters it**.
+   Which tier generates the parts follows the Audio precedence tiers: with the user's
+   ElevenLabs key (`ELEVENLABS_API_KEY`, or a key file the user points at) and a vo or
+   music treatment, generate via `references/audio-elevenlabs.md`; else keyless-local
+   (`npx hyperframes tts` / MusicGen); else silent per the brand file. A generation failure
+   falls back a tier and never blocks the render. Record the mode that actually shipped
+   (vo / music / silent) for QC.
+   **Sound design** (any piece with UI actions, a 3D mechanism or a wordmark, when a key is
+   available): write a cue list (`[{sound, t, gainDb}]`) against the locked timeline using
+   the vocabulary and gains in `references/sound-design.md`, build the library once with
+   `node <plugin>/skills/video-direction/scripts/sfx.mjs generate --names click,toggle,whoosh,... --out video-work/<slug>/sfx [--key-file <json with api_key>]`
+   (ElevenLabs sound generation on the user's own key, read from `ELEVENLABS_API_KEY` or the
+   key file the user points at, never bundled or committed; a near-silent result is
+   rejected, so regenerate it). `sfx.mjs derive --from <sound> --name tick --lib video-work/<slug>/sfx`
+   cuts short ticks from a sound already in the library and needs no key. Then
+   `sfx.mjs mix --cues video-work/<slug>/sfx.json --lib video-work/<slug>/sfx --duration <seconds> --out video-work/<slug>/sfx/sfx-bus.wav`.
+   Master:
+   `node <plugin>/skills/video-direction/scripts/mix.mjs --plan video-work/<slug>/mix.json --out video-work/<slug>/composition/audio/track.wav`,
+   where the plan is `{vo:[{file,offsetMs}], bed, sfx?, duration}` with the VO offsets read
+   off the boards; paths inside it are relative to the plan file (`vo/b1.mp3`,
+   `sfx/sfx-bus.wav`). It masters two-pass to -14 LUFS / -1.5 dBTP, FAILs on dead air, and on
+   PASS writes `receipts/mix.json`. A bed shorter than the piece fails; crossfade-extend it
+   first.
+   **Before any render, five gates in this order.** First `npx hyperframes check`. Then the
+   CSS collision gate:
+   `node <plugin>/skills/video-direction/scripts/css-collision.mjs video-work/<slug>/composition`.
+   It FAILs when one class or id is styled twice as the sole selector with different
+   declarations, the bug where a later scene's `.url` restyled an earlier scene's. Scope
+   the rule to its scene (`#beat-4 .url`) or rename the class, and re-run. Then the unfilled
+   gate: `node <plugin>/skills/video-direction/scripts/unfilled.mjs video-work/<slug>/composition`.
+   It FAILs on any `{{`, `example.com` or `PLACEHOLDER-` left from the template; the starter
+   fails it on purpose until every placeholder is replaced. For both, `not measured` is a
+   fail, and a PASS writes the gate's receipt to `video-work/<slug>/receipts/` (QC step 6
+   refuses to pack a review without it). Then the motion critic: `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece
+   video-work/<slug> --brand motion-brand.md --ledger style-ledger.md`. A PASS writes
+   `receipts/motion-floor.json` (hashing `composition/index.html`, so any later edit to it
+   means re-running the critic). A FAIL, including `not measured`, means the
    piece does not render; fix the composition or the choreography columns and re-run. The
    first critic run may need to install the animation map's packages; it stops and names
-   `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. The
-   handoff table's stage 5 row carries the full instruction. Then, for any piece with
+   `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Known
+   upstream caveat: the HyperFrames animation map reports tween times about 0.2 to 0.3s
+   late, by an amount that varies per run, so a borderline timing can pass one run and fail
+   the next. Leave at least 0.3s of margin on every read time and between overlapping
+   tweens rather than tuning to the edge of a threshold. The handoff table's stage 5 row
+   carries the full instruction. Then, for any piece with
    captions, the caption gate: `node <plugin>/skills/video-direction/scripts/caption-check.mjs
    video-work/<slug>/composition`. It seeks the composition every 0.25s and fails on any
    element that draws (a prop, a sprite, a chart piece) under a visible caption. Captions are
@@ -197,58 +306,111 @@ thinking it hung. Renders longer than ~60s should surface progress.
    re-run. `not measured` is a fail, and so is a PASS reporting 0 captioned samples on a
    captioned piece (the selector missed). Why it exists: a film's caption sat on a prop through
    a push-in, and the motion critic and the three-stills-per-beat pass both missed it.
-6. **QC** — (after QC closes, fire the consent-gated telemetry events per `references/telemetry.md` — render_complete on success, render_failed on a failed run; silent no-op without consent) — render the MP4, verify against the delivery spec (duration, aspect, size,
-   captions where words carry, hook inside 2s), and extract **three stills per beat**
-   (its in, its hold, its out) plus **one still at the middle of every transition's
-   overlap window** onto the contact sheet, so the review sees the motion and not the
-   pose, and to confirm the frames match the boards. The timestamps come from
-   `node <plugin>/skills/video-direction/scripts/stills-plan.mjs video-work/<slug>/composition/index.html`,
-   which prints one `name<TAB>seconds` line per still (`beat1-hold`, `beat1-to-2-mid`);
-   pull each with `ffmpeg -ss <seconds> -i <the MP4> -frames:v 1 <stills folder>/<name>.png`.
-   Read every mid-transition still for overflow, collisions, low contrast and a muddy
-   double exposure (see the build contract) and fix the composition before presenting.
-   Then run the blank-still gate:
-   `node <plugin>/skills/video-direction/scripts/stills-check.mjs <the stills folder>`. A
-   still that reads BLANK is a beat that rendered nothing; fix the composition and re-render
-   before presenting. A deliberate black hold is named with `--allow`.
-   Then run the pixel motion gate on the rendered file:
-   `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md`.
-   The motion critic counted the animation the composition declares; this measures whether
-   the rendered picture changes, using ffmpeg's freeze detector (0.5s or longer with no
-   change between frames). It fails when the frozen share of the runtime is over the
-   archetype's dead-zone cap, when one freeze runs longer than 2s (`--max-freeze` changes
-   it), when a beat never moves, and, for every archetype, when the file is frozen end to
-   end. FAIL names the beat and the second; give that hold a drift, a content move or a
-   shorter dwell and re-render. A hold that is the point of the beat is named with
-   `--allow beat-<n>` and the reason goes under the beat table in `boards.md`. Archetypes
-   with no dead-zone cap (a held card) are only checked for the whole file being frozen.
-   `not measured` is a fail. Why it exists: a launch film passed the motion critic at 0.0%
-   dead and its render held one identical frame for over three seconds. Pull the **poster** too: the
-   HOLD still (`beat<n>-hold`) of the boards' strongest beat (typically the resolve or hero
-   moment), saved beside the MP4 in the piece's `renders/`. The poster is always a settled
-   frame, with its text fully in and no transition under way; never an in, out or
-   mid-transition still. Then bake it in as the MP4's first frame, because feeds and
-   players use the first frame as the thumbnail:
-   `node <plugin>/skills/video-direction/scripts/bake-poster.mjs renders/<file>.mp4 renders/poster.jpg`.
-   It replaces frame 0 rather than adding one, so the frame count, duration and audio sync
-   stay as rendered; it probes before and after and keeps the original if anything moved.
-   On a successful render, **append one row to the
-   project's `style-ledger.md`** using the template's exact columns (Date, Video, Tier,
-   Style, Audio, Camera, Hero techniques, New capabilities tried, Destinations, Perf
-   note) — the piece's slug, its style and kind of audio/camera actually shipped, and
-   the destinations it went to, including the new **Rules used** column (the union of the
-   piece's four choreography column names, excluding `hold`, `none` and `cut`, and the
-   stamped `data-rule` names, comma-separated, deduplicated). No ledger on disk? Note it
-   once (same posture as a missing brand-file section) and continue.
-   **Close user-facing, never on bookkeeping.** Present the MP4 path, the poster, and a
-   one-line QC summary, then end on the three options: **ship it** (done), **change X**
-   (name the artifact the change routes to — `boards.md` for timing, `style.md` or
-   `motion-brand.md` for the look, `treatment.md` for the idea, or `boards.md`'s
-   choreography columns for motion (then re-run the motion critic) — edit it and rebuild
-   from that stage), or **re-roll** (a look-level objection consumes the stage-4 re-roll
-   bound; timing or content objections are a rebuild from the named artifact, not a
-   re-roll). Add one line inviting them to post their first video to the repo's **"Show
-   your first video"** GitHub Discussion — an invitation, not a demand.
+6. **QC** — a checklist, run in this order every time. Each step gates the next, and a
+   fail at any step routes back to the stage that owns it, then the checklist restarts at
+   step 1. (After QC closes, fire the consent-gated telemetry events per
+   `references/telemetry.md`: render_complete on success, render_failed on a failed run;
+   silent no-op without consent.)
+   1. **Render** with `npx hyperframes render`, copy the file to the piece's `renders/`, and
+      verify it against the delivery spec (duration, aspect, size, captions where words
+      carry, hook inside 2s). Keep this file unbaked until step 9.
+   2. **Pull the full stills plan**:
+      `node <plugin>/skills/video-direction/scripts/stills-plan.mjs video-work/<slug>/composition/index.html --full > video-work/<slug>/stills-plan.tsv`.
+      It prints one `name<TAB>seconds` line per still: three stills per beat (`beat1-in`,
+      `beat1-hold`, `beat1-out`), one at the middle of every transition's overlap window
+      (`beat1-to-2-mid`), `video-<id>-{in,mid,out}` for every 3D clip, and `first` and
+      `last`, so the review sees the motion and not the pose, from the first frame to the
+      last. Create the folder once with `mkdir -p video-work/<slug>/stills`, then extract each with
+      `ffmpeg -ss <seconds> -i video-work/<slug>/renders/<file>.mp4 -frames:v 1 video-work/<slug>/stills/<name>.png`.
+   3. **Contact sheets**:
+      `node <plugin>/skills/video-direction/scripts/contact-sheet.mjs video-work/<slug>/stills --out video-work/<slug>/sheets --plan video-work/<slug>/stills-plan.tsv`.
+      It FAILs when a planned still is missing. **Read every sheet in full**, not a sample,
+      for overflow, collisions, low contrast, a muddy double exposure (see the build
+      contract) and frames that do not match the boards, and fix the composition before
+      going on. **Any change re-runs the full stills, never only the changed scenes**: a fix
+      in one beat moves shared classes, timings and transitions elsewhere, and the sheets
+      are the only place that shows it.
+   4. **Blank-still gate**:
+      `node <plugin>/skills/video-direction/scripts/stills-check.mjs video-work/<slug>/stills`.
+      A still that reads BLANK is a beat that rendered nothing; fix the composition and
+      re-render. A deliberate black hold is named with `--allow`.
+   5. **Pixel motion gate** on the rendered file:
+      `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs video-work/<slug>/renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md`.
+      The motion critic counted the animation the composition declares; this measures
+      whether the rendered picture changes, using ffmpeg's freeze detector (0.5s or longer
+      with no change between frames). It fails when the frozen share of the runtime is over
+      the archetype's dead-zone cap, when one freeze runs longer than 2s (`--max-freeze`
+      changes it), when a beat never moves, and, for every archetype, when the file is
+      frozen end to end. FAIL names the beat and the second; give that hold a drift, a
+      content move or a shorter dwell and re-render. A hold that is the point of the beat is
+      named with `--allow beat-<n>` and the reason goes under the beat table in `boards.md`.
+      Archetypes with no dead-zone cap (a held card) are only checked for the whole file
+      being frozen. `not measured` is a fail. A PASS writes `receipts/motion-pixels.json`
+      hashing this MP4; a re-render needs a re-run. Why it exists: a launch film passed the motion
+      critic at 0.0% dead and its render held one identical frame for over three seconds.
+   6. **Review pack**, on the UNBAKED render from step 1:
+      `node <plugin>/skills/video-direction/scripts/review-pack.mjs video-work/<slug> --mp4 video-work/<slug>/renders/<file>.mp4`
+      (without `--mp4` it takes the newest MP4 in `renders/`). It extracts every `--full`
+      still, packs the sheets, copies `boards.md`, `vo/lines.json` and the `scrape/` capture
+      as `reference/`, and writes `review/prompt.md` = `references/second-review.md` +
+      `references/fix-notes.md` F1-F10 (`--reference <dir>` points it at other product
+      screens). It FAILs when the video cannot be seen in full, and when a gate receipt is
+      missing from `video-work/<slug>/receipts/`. Exactly seven gates write a receipt, as
+      `<gate>.json` there on PASS: `css-collision.mjs`, `unfilled.mjs`, `motion-floor.mjs`
+      (hashing `composition/index.html`) and `motion-pixels.mjs` (hashing the render), all
+      required on every piece; `kit/run.mjs` on a full render, required when a board row
+      says 3D; `vo-check.mjs` and `mix.mjs`, required whenever `vo/*.mp3` files exist (or the
+      treatment's audio mode says VO and `vo/lines.json` is written).
+      The motion-pixels receipt must also be for the MP4 under review. Each receipt carries the sha256 of the files
+      the gate judged, and a gate that FAILs or cannot measure deletes its receipt, so an
+      edit after a PASS shows as `stale: <gate>` and a later fail shows as missing. The FAIL
+      lists every missing or stale receipt; run those gates to a PASS and rebuild the pack.
+      Never write a receipt by hand.
+   7. **Second review on a fresh subagent.** The director never grades their own film
+      alone. Hand `review/` to a **fresh subagent** that has not seen this session, the
+      brief or the boards discussion: its whole input is `review/prompt.md` and the files
+      beside it. Save its reply verbatim to `video-work/<slug>/review/reply.md`.
+   8. **Verdict**:
+      `node <plugin>/skills/video-direction/scripts/review-verdict.mjs video-work/<slug>/review/reply.md`.
+      Only that script's PASS counts (a ledger line for every F-id, none `fail`,
+      `unverified` or `NEW`, no numbered finding, last line exactly `PASS`); never read the
+      reply and decide it is close enough. **A non-PASS goes back to the stage the finding
+      names, never to the user**: F1 to stage 0 and the `[ui]` beats; F2 and F3 to the
+      stage-1 concept check and the kit spec; F5 to the boards and the build (the opening
+      beat's timing and its first frame's scale and contrast); F10 to the boards; F9 to the
+      choreography columns; F4 (with `css-collision.mjs` re-run), F6 and F8 to the build; F7
+      to the caption gate; a NEW finding to whichever stage owns what it describes. Fix,
+      then restart this checklist at step 1 and review again on another fresh subagent. A
+      missing product reference (`F1: unverified`) is fixed by supplying one, not by
+      presenting anyway. No poster is baked and no ledger row is written on a non-PASS.
+   9. **Only on PASS: bake the poster.** Pull the HOLD still (`beat<n>-hold`) of the
+      boards' strongest beat (typically the resolve or hero moment) and save it as
+      `video-work/<slug>/renders/poster.jpg`. The poster is always a settled frame, with its text fully in
+      and no transition under way; never an in, out or mid-transition still. Bake it in as
+      the MP4's first frame, because feeds and players use the first frame as the thumbnail:
+      `node <plugin>/skills/video-direction/scripts/bake-poster.mjs video-work/<slug>/renders/<file>.mp4 video-work/<slug>/renders/poster.jpg`.
+      It replaces frame 0 rather than adding one, so the frame count, duration and audio
+      sync stay as rendered; it probes before and after and keeps the original if anything
+      moved.
+   10. **Then append the ledger row, once.** Append one row to the project's
+      `style-ledger.md` using the template's exact columns (Date, Video, Tier, Style, Audio,
+      Camera, Hero techniques, New capabilities tried, Destinations, Perf note): the piece's
+      slug, its style and kind of audio/camera actually shipped, and the destinations it
+      went to, including the **Rules used** column (the union of the piece's four
+      choreography column names, excluding `hold`, `none` and `cut`, and the stamped
+      `data-rule` names, comma-separated, deduplicated). One row per shipped piece, so a
+      piece that loops through review gets one row at the end, not one per pass. No ledger
+      on disk? Note it once (same posture as a missing brand-file section) and continue.
+   11. **Close user-facing, never on bookkeeping.** Present the MP4 path, the poster, and a
+      one-line QC summary, then end on the three options: **ship it** (done), **change X**
+      (name the artifact the change routes to: `boards.md` for timing, `style.md` or
+      `motion-brand.md` for the look, `treatment.md` for the idea, or `boards.md`'s
+      choreography columns for motion, then re-run the motion critic; edit it and rebuild
+      from that stage, through every gate after it and this whole checklist again), or
+      **re-roll** (a look-level objection consumes the stage-4 re-roll bound; timing or
+      content objections are a rebuild from the named artifact, not a re-roll). Add one
+      line inviting them to post their first video to the repo's **"Show your first
+      video"** GitHub Discussion, an invitation, not a demand.
 
 ### Structure check — scope it to the style's kind
 
@@ -284,8 +446,9 @@ and never block a render to go source a track they did not ask for.
    voice (`npx hyperframes tts`, Kokoro) and background music (MusicGen). No key, no
    account, nothing leaves the machine. This is the default path when no ElevenLabs key
    is set.
-3. **ElevenLabs premium (the upgrade).** When `ELEVENLABS_API_KEY` is set in the user's
-   environment AND the treatment's audio mode is vo or music, generate studio VO or
+3. **ElevenLabs premium (the upgrade).** When the user's key is available
+   (`ELEVENLABS_API_KEY` in the environment, or a key file the user points at, such as
+   `sfx.mjs --key-file`) AND the treatment's audio mode is vo or music, generate studio VO or
    scored music via `references/audio-elevenlabs.md` (a self-contained recipe the skill
    runs against the user's own key, exactly like `references/telemetry.md`). This is
    bring-your-own-key. The key is never bundled and never leaves the user's machine.
@@ -396,6 +559,12 @@ for studio audio").
   test, for every style: after one viewing, someone who has never heard of the thing
   knows what it is, who it is for, and how to get it. A beat that assumes the viewer
   already knows fails it.
+- **VO check** (stage 3, once the VO exists): `scripts/vo-check.mjs`. A transcript, not a
+  listen: every brand and key term heard as written.
+- **CSS collision and unfilled gates** (end of build, before render):
+  `scripts/css-collision.mjs` (no class or id styled twice as the sole selector with
+  different rules) and `scripts/unfilled.mjs` (no template placeholder left). Source text,
+  not an opinion.
 - **Caption gate** (end of build, before render): `scripts/caption-check.mjs`. Geometry, not
   an opinion: no drawn element under a visible caption at any 0.25s sample.
 - **Motion critic** (end of build, before render): `scripts/motion-floor.mjs`. A count, not
@@ -408,6 +577,10 @@ for studio audio").
   of the file, not of the plan: frozen share against the same dead-zone cap, the longest
   single freeze, a beat that never moves, a render frozen end to end. The motion critic
   passing says the motion was declared; this says it reached the screen.
+- **Second review** (QC, last before presenting): `scripts/review-pack.mjs`, a fresh
+  subagent, then `scripts/review-verdict.mjs` on its reply. Eyes that did not make the film,
+  graded against every fix note by id; the verdict is parsed, never judged by the session
+  that wants it to pass.
 
 ## Craft rules (earned in production; do not relearn them)
 

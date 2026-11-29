@@ -56,10 +56,9 @@ test("CLI: a black still and a varied still, exit 1, stills-check.json written",
   const dir = makeStillsDir();
   const solid = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1", "-frames:v", "1", "-y", join(dir, "solid.png")]);
   assert.equal(solid.status, 0, solid.stderr?.toString());
-  let grad = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "gradients=s=64x64:d=1", "-frames:v", "1", "-y", join(dir, "grad.png")]);
-  if (grad.status !== 0) {
-    grad = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1", "-frames:v", "1", "-y", join(dir, "grad.png")]);
-  }
+  // testsrc is deterministic. The gradients source this used before is random even with a
+  // seed (a run produced a luma range of 6 and read BLANK), which made the test flake.
+  const grad = spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:d=1", "-frames:v", "1", "-y", join(dir, "grad.png")]);
   assert.equal(grad.status, 0, grad.stderr?.toString());
 
   const r = spawnSync(process.execPath, [CLI, dir], { encoding: "utf8" });
@@ -72,10 +71,10 @@ test("CLI: a black still and a varied still, exit 1, stills-check.json written",
   assert.equal(record.blankCount, 1);
 });
 
-test("CLI: an empty directory is FAIL (no stills found), exit 2", (t) => {
+test("CLI: an empty directory is not measured (no stills found), exit 2", (t) => {
   if (!FFMPEG_OK) return t.skip("ffmpeg -version failed on this machine");
   const dir = makeStillsDir();
   const r = spawnSync(process.execPath, [CLI, dir], { encoding: "utf8" });
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stdout, /STILLS .*: FAIL \(no stills found\)/);
+  assert.match(r.stdout, /STILLS .*: not measured \(no stills found\)/);
 });
