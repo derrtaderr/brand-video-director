@@ -31,13 +31,15 @@ const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
 const listExt = (dir, re) => (isDir(dir) ? readdirSync(dir).filter((f) => re.test(f)).sort().map((f) => join(dir, f)) : []);
 
 // The files a gate judged, from its target: the composition's index.html for the source
-// gates, the mastered track for mix, every vo/*.mp3 for vo-check, the shot mp4s for kit,
+// gates, the mastered track for mix, every vo/*.mp3 for vo-check, the shot mp4s for kit, the
+// stills for scene-similarity,
 // composition/index.html for the motion critic, the rendered mp4 for motion-pixels.
 export function gatedFiles(gate, target) {
   const t = resolve(target);
   if (gate === "css-collision" || gate === "unfilled") return [isDir(t) ? join(t, "index.html") : t];
   if (gate === "vo-check") return listExt(t, /\.mp3$/i);
   if (gate === "kit") return listExt(t, /\.mp4$/i);
+  if (gate === "scene-similarity") return listExt(t, /\.(png|jpe?g)$/i);
   return [t];
 }
 
@@ -107,7 +109,8 @@ export function treatmentIsVO(treatment) {
 
 export function requiredReceipts(piece) {
   const req = ["css-collision", "unfilled"];
-  if (boardsDeclare3D(read(join(piece, "boards.md")))) req.push("kit");
+  // A 3D beat is rendered by the kit and then compared with every earlier piece's 3D stills.
+  if (boardsDeclare3D(read(join(piece, "boards.md")))) req.push("kit", "scene-similarity");
   // VO built here is checked and mastered here. Primary signal: any vo/*.mp3 on disk,
   // whatever the treatment calls it. Secondary: a treatment whose audio mode says VO, with
   // the stage-3 script (vo/lines.json) written. A drop-in finished track in

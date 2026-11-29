@@ -14,8 +14,8 @@
 //   --mp4: the render to review (default: the newest .mp4 in renders/). Review the UNBAKED
 //          render: the poster is baked in only after a PASS, and F5 reads the real first frame.
 // It also FAILs, listing each one, when a gate receipt the piece needs is missing from
-// <piece>/receipts/ (css-collision, unfilled, motion-floor and motion-pixels always; kit when
-// a board row says 3D; vo-check and mix when VO was built), or is stale because the files the
+// <piece>/receipts/ (css-collision, unfilled, motion-floor and motion-pixels always; kit and
+// scene-similarity when a board row says 3D; vo-check and mix when VO was built), or is stale because the files the
 // gate judged changed since its PASS, or when the motion-pixels receipt is for another mp4
 // than the one under review. See receipts.mjs.
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync, statSync } from "node:fs";

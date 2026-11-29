@@ -18,6 +18,7 @@ const BARE = { PATH: mkdtempSync(join(tmpdir(), "bare-path-")) };
 const CLIS = [
   ["KIT", join(KIT, "run.mjs")],
   ["BRAND-FROM-SCRAPE", join(here, "brand-from-scrape.mjs")],
+  ["CONCEPT", join(here, "concept-check.mjs")],
   ["CONTACT-SHEET", join(here, "contact-sheet.mjs")],
   ["CSS COLLISION", join(here, "css-collision.mjs")],
   ["MIX", join(here, "mix.mjs")],
@@ -25,6 +26,7 @@ const CLIS = [
   ["MOTION PIXELS", join(here, "motion-pixels.mjs")],
   ["REVIEW-PACK", join(here, "review-pack.mjs")],
   ["REVIEW-VERDICT", join(here, "review-verdict.mjs")],
+  ["SCENE-SIMILARITY", join(here, "scene-similarity.mjs")],
   ["SCRAPE", join(here, "scrape.mjs")],
   ["SFX", join(here, "sfx.mjs")],
   ["STILLS", join(here, "stills-check.mjs")],

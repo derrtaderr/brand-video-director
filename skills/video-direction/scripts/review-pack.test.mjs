@@ -188,7 +188,7 @@ test("integration: the sample piece packs", { skip: !FFMPEG_OK ? "ffmpeg absent"
   copyFileSync(join(SAMPLE, "composition", "index.html"), join(tmp, "composition", "index.html"));
   symlinkSync(SAMPLE_MP4, join(tmp, "renders", mp4));
   if (existsSync(join(SAMPLE, "boards.md"))) copyFileSync(join(SAMPLE, "boards.md"), join(tmp, "boards.md"));
-  for (const g of ["css-collision", "unfilled", "kit", "vo-check", "mix"]) writeReceipt(tmp, g, tmp);
+  for (const g of ["css-collision", "unfilled", "kit", "scene-similarity", "vo-check", "mix"]) writeReceipt(tmp, g, tmp);
   motionReceipts(tmp, join(tmp, "renders", mp4));
   const r = run(tmp);
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -202,18 +202,18 @@ test("missing gate receipts FAIL the pack, listing every one, and leave no pack 
   const r = run(d);
   assert.equal(r.status, 1);
   assert.match(r.stdout.split("\n")[0], /^REVIEW-PACK .*: FAIL$/);
-  assert.match(r.stdout, /missing gate receipts.*css-collision, unfilled, kit, vo-check, mix/);
+  assert.match(r.stdout, /missing gate receipts.*css-collision, unfilled, kit, scene-similarity, vo-check, mix/);
   assert.ok(!existsSync(join(d, "review", "prompt.md")));
   writeReceipt(d, "css-collision", d);
   writeReceipt(d, "kit", d);
-  assert.match(run(d).stdout, /missing gate receipts.*unfilled, vo-check, mix$/m);
+  assert.match(run(d).stdout, /missing gate receipts.*unfilled, scene-similarity, vo-check, mix$/m);
 });
 
 test("all required receipts present: the pack PASSes, and receipts survive the review/ wipe", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
   const d = piece({ receipts: false });
   writeFileSync(join(d, "boards.md"), "| 3 | 9s | mechanism | 3D clip under labels |\n");
   writeFileSync(join(d, "treatment.md"), "**Audio mode.** VO over a bed.\n");
-  for (const g of ["css-collision", "unfilled", "kit", "vo-check", "mix"]) writeReceipt(d, g, d);
+  for (const g of ["css-collision", "unfilled", "kit", "scene-similarity", "vo-check", "mix"]) writeReceipt(d, g, d);
   const r = run(d);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(run(d).status, 0);
