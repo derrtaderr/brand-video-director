@@ -11,11 +11,11 @@ Read the rules below before you move a tween.
 |---|---|---|
 | 1 | setup | headline outside the camera, a data card, one `--f` clock flip |
 | 2 | turn | two cards, one `--load` tween drives a meter and three threshold flips |
-| 3 | mechanism | 3D clip (`assets/PLACEHOLDER-3d-a.mp4`) under four 2D labels |
+| 3 | mechanism | optional 3D slot (`assets/PLACEHOLDER-3d-a.mp4`) under four 2D labels |
 | 4 | step 1 + 2 | app shell, cursor + click ring, `--on` per option, item and toggle |
 | 5 | step 3 | cursor presses the CTA (`--on` morph), rows flip, targets land |
 | 6 | evidence | slammed claim, texture tiles, one `--v` count-up |
-| 7 | payoff | 3D clip (`assets/PLACEHOLDER-3d-b.mp4`) under a legend from depth |
+| 7 | payoff | optional 3D slot (`assets/PLACEHOLDER-3d-b.mp4`) under a legend from depth |
 | 8 | thesis | brand shapes, wordmark, line, CTA |
 
 ## Start a piece from it
@@ -33,9 +33,12 @@ Then replace, in this order: the `:root` tokens (from `motion-brand.md`), every 
 (keep class `b8-wl` and ids `wl-n` on each piece of your SVG), the captions (retime to your
 VO), and the two 3D clips.
 
-**3D clips.** `assets/PLACEHOLDER-3d-a.mp4` (9.4s) and `assets/PLACEHOLDER-3d-b.mp4` (4.5s)
-are solid colour placeholders. Render yours under a new name, point the `src` at it, and
-delete the placeholder. Render at 1920×1080/30fps, at least as long as the `<video>`'s
+**3D clips.** Both 3D slots are optional, and where 3D goes is decided by the piece's boards,
+which follow its visual concept (SKILL.md stage 1b), not by this starter. Beats 3 and 7 are
+where the example boards put a mechanism and a payoff; a piece whose concept puts 3D
+elsewhere, or nowhere, moves or deletes the slots. `assets/PLACEHOLDER-3d-a.mp4` (9.4s) and
+`assets/PLACEHOLDER-3d-b.mp4` (4.5s) are solid colour placeholders. Render the piece's own
+scene (`kit/README.md`) under a new name, point the `src` at it, and delete the placeholder. Render at 1920×1080/30fps, at least as long as the `<video>`'s
 `data-duration`, flat brand palette, no UI inside the 3D (labels stay 2D so they stay crisp).
 A beat with no 3D clip: delete its wrapper and give the section a 2D background instead.
 

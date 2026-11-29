@@ -2,7 +2,7 @@
 // Pure parts of the scene-similarity gate: arguments, the score, and the verdict. Kept apart
 // from scene-similarity.mjs so it is testable without Vision or ffmpeg.
 
-// Calibrated on real renders (see the README section "Scene similarity"): every pair of stills
+// Calibrated on real renders (kit/README.md, "Scene similarity"): every pair of stills
 // that showed the same objects (an earlier piece's scene reused with new labels, a new palette
 // and another camera) scored 0.25 to 0.54; every pair that did not (2D UI frames, unrelated
 // films, a scene built with the same kit craft around different objects) scored at most 0.16.

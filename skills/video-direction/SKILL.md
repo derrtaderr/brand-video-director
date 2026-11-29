@@ -35,12 +35,13 @@ there is nothing to install ahead of time beyond Node 22+ and ffmpeg.
 |---|---|
 | 0. Scrape | No HyperFrames step. For a real company, the capture (`scripts/scrape.mjs`) and the brand file it seeds (`scripts/brand-from-scrape.mjs`) land on disk before the treatment; every `[ui]` beat is later built from that capture. Pipeline step 0 has the commands. |
 | 1. Treatment | Becomes the brief. HyperFrames' intent interview / `BRIEF.md` is already answered by your treatment — hand it over instead of re-interviewing from scratch. |
+| 1b. Visual concept | No HyperFrames step. `concept.md` (three concepts from the company's own product, story and words, one picked) is written and passes `scripts/concept-check.mjs` against the project's `concept-ledger.jsonl` before any style or 3D work. The picked concept's objects, shapes and camera become the boards' 3D rows and the piece's own scene in `3d/scene/`. |
 | 2. Style direction | Picks the workflow route. Short motion-first card → the motion-graphics route; longer narrative/product film → the product-launch route. When unsure, take the LIGHTER route and build directly against the composition contract rather than running heavy narrative ceremony. |
 | 3. Boardomatic | The beat table drives the composition's timeline (clip timing, cuts on beat/VO boundaries). |
 | 3b. Choreography | Each beat's Camera / Entrance / State change / Transition out names a recipe: `hyperframes-animation` rules (`rules/<name>.md`), blueprints (`blueprints/<id>.md`) or a transition. The build instantiates exactly those. |
 | 4. Styleframes | Scaffold first (`npx hyperframes init` inside the piece's `composition/` folder — note `init` may nest a subfolder named after the project; check where it put the files and flatten them into `composition/` if it did), build the still frame, render it with `npx hyperframes snapshot` (skip `check` on deliberate stills — it flags motionless frames), then Read the image and art-direct it. |
-| 5. Build | For a Mechanism Explainer, or any narrative piece with product UI and a 3D beat, start from the collision-safe starter at `templates/explainer-16x9` (its README carries the nine choreography rules); render each 3D beat with the kit, `node <plugin>/skills/video-direction/kit/run.mjs <type> <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`. Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then the two source gates:** `node <plugin>/skills/video-direction/scripts/css-collision.mjs video-work/<slug>/composition` and `node <plugin>/skills/video-direction/scripts/unfilled.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
-| 6. QC | **Render with `npx hyperframes render`** for the MP4, then the stage-6 checklist in this order: `scripts/stills-plan.mjs --full` and extract every still, `scripts/contact-sheet.mjs --plan` (read every sheet), `scripts/stills-check.mjs` (blank stills), `scripts/motion-pixels.mjs` (frozen picture), `scripts/review-pack.mjs` on the unbaked render (it also checks the gate receipts), the second review on two independent fresh subagents, `scripts/review-verdict.mjs` on both replies, and only on PASS `scripts/bake-poster.mjs` and then the one ledger row. Pipeline step 6 has the commands. |
+| 5. Build | For a Mechanism Explainer, or any narrative piece with product UI and a 3D beat, start from the collision-safe starter at `templates/explainer-16x9` (its README carries the nine choreography rules); render each 3D beat from the piece's own scene with the kit runner, `node <plugin>/skills/video-direction/kit/run.mjs video-work/<slug>/3d/scene <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`, then `node <plugin>/skills/video-direction/scripts/scene-similarity.mjs video-work/<slug>/3d/<shot>-stills --against <each earlier piece's 3D stills> --piece video-work/<slug>`; a FAIL blocks the render. Write the HyperFrames composition (the `index.html` with `class="clip"` elements and `data-*` timing attributes). Invoke the `hyperframes` authoring skills for the composition contract. Once your own `index.html` stands, delete the scaffold's example sub-compositions (`compositions/*.html`) it no longer references — `check` scans them anyway, and their errors muddy yours. **Then verify with `npx hyperframes check`** before rendering — it catches timing, font, and determinism errors, and its output now speaks only about files you wrote. **Then the two source gates:** `node <plugin>/skills/video-direction/scripts/css-collision.mjs video-work/<slug>/composition` and `node <plugin>/skills/video-direction/scripts/unfilled.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). **Then run the motion critic, before any render:** `node <plugin>/skills/video-direction/scripts/motion-floor.mjs --piece video-work/<slug> --brand motion-brand.md --ledger style-ledger.md` (the `<plugin>` root is the folder this SKILL.md lives two levels under). It runs the animation skill's animation-map on the composition and reconciles it against the beat table and the archetype's motion floor. `MOTION FLOOR <archetype>: FAIL` names the check and the beat that failed; fix the composition or the choreography columns and re-run. `not measured` is a fail, never a warning: a piece whose motion cannot be measured does not render. The first critic run may need to install the animation map's packages; it stops and names `HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1` when it does, and you re-run with that set. Announce the run; the map takes ~30-60s. **Then the caption gate** for any captioned piece: `node <plugin>/skills/video-direction/scripts/caption-check.mjs video-work/<slug>/composition` (pipeline step 5 has the rules). |
+| 6. QC | **Render with `npx hyperframes render`** for the MP4, then the stage-6 checklist in this order: `scripts/stills-plan.mjs --full` and extract every still, `scripts/contact-sheet.mjs --plan` (read every sheet), `scripts/stills-check.mjs` (blank stills), `scripts/motion-pixels.mjs` (frozen picture), `scripts/review-pack.mjs` on the unbaked render (it also checks the gate receipts, `kit` and `scene-similarity` among them when a board row says 3D), the second review on two independent fresh subagents, `scripts/review-verdict.mjs` on both replies, and only on PASS `scripts/bake-poster.mjs` and then the one ledger row. Pipeline step 6 has the commands. |
 
 If a HyperFrames command fails, re-run `npx hyperframes doctor` and `npx hyperframes
 check`, and report the finding with its fix rather than a raw stack trace. Note:
@@ -105,19 +106,22 @@ One folder per piece: `video-work/<slug>/`. Inside it (note: HyperFrames may wri
 - `scrape/` — the stage-0 capture of the real product (tokens, logo, icons, full-page
   slices, one capture per viewport in `viewport/`, `manifest.json`). `review-pack.mjs` hands it to the second reviewer as the F1
   reference.
-- `treatment.md`, `style.md`, `boards.md` — the direction docs (treatment, the stage-2
-  style direction, and the boardomatic).
+- `treatment.md`, `concept.md`, `style.md`, `boards.md` — the direction docs (treatment, the
+  stage-1b visual concept, the stage-2 style direction, and the boardomatic).
 - `vo/` — one audio file per VO line plus `lines.json` (the script `vo-check.mjs` and the
   reviewer read).
 - `styleframes/` — the still-frame explorations (A/B pairs).
 - `sfx/` — the sound library (`library.json`, one mp3 per sound) and `sfx-bus.wav`;
   `sfx.json` (the cue list) and `mix.json` (the master plan) sit beside `boards.md`.
-- `3d/` — kit renders (`<shot>.mp4` and checkpoint stills) before they are copied into
-  `composition/assets/`.
+- `3d/scene/`: this piece's own 3D scene (`build.py`, `spec.schema.json`, optional
+  `checks.mjs`), written fresh from the picked concept with the kit's craft helpers.
+- `3d/` — kit renders (`<shot>.mp4` and `<shot>-stills/`) before they are copied into
+  `composition/assets/`. The stills are what later pieces' `scene-similarity.mjs` compares
+  against, so keep them.
 - `composition/` — the HyperFrames project (index.html, assets, `audio/track.wav`).
 - `stills/`, `sheets/` — the QC stills and their contact sheets.
 - `receipts/` — one `<gate>.json` per gate that passed (`css-collision`, `unfilled`, `kit`,
-  `vo-check`, `mix`, `motion-floor`, `motion-pixels`), written by the gates themselves with the sha256 of what they judged,
+  `scene-similarity`, `vo-check`, `mix`, `motion-floor`, `motion-pixels`), written by the gates themselves with the sha256 of what they judged,
   deleted when the gate fails, and checked by `review-pack.mjs`.
 - `review/` — the second-review pack `review-pack.mjs` writes (cleared on every run).
 - `renders/` — the final MP4 and poster.
@@ -186,10 +190,41 @@ thinking it hung. Renders longer than ~60s should surface progress.
    One object, one meaning, shown twice: the mechanism beat introduces it and the payoff
    returns the same object, so the viewer recognises it. 3D sits mid-video, never as the
    opener (the hook is the product or the claim). The cut test: if the 3D beat could be
-   cut and the argument still lands, cut it. **Concept check:** under the treatment, write
+   cut and the argument still lands, cut it. **Claim line:** under the treatment, write
    one line per 3D beat naming the VO claim it proves ("beat 3 proves *changes stream as
    they happen*") and confirm the claim's subject stays in frame for the whole beat; a
    claim whose subject leaves the frame fails F2 in the second review.
+1b. **Visual concept** (before style, before any 3D). Reuse craft, never the image: render
+   settings, materials, lighting, camera easing, timing helpers and the gates carry from piece
+   to piece; the objects on screen and what they stand for never do. An earlier piece's
+   cubes, track and platform with new labels is the same film for a different company.
+   Write `video-work/<slug>/concept.md` with three visual concepts drawn from this company's
+   own product, story and words (its scrape, its docs, how its users talk). A concept is an
+   idea about what the viewer sees, not a layout. Under `## Concepts`, one `### ` heading per
+   concept, each with:
+   - `Metaphor:` X stands for Y, in one sentence.
+   - `Objects:` the things on screen, comma separated.
+   - `Shapes:` the shapes they are made of.
+   - `Composition/camera:` where things sit and how the camera moves.
+   - `Medium:` 2D, 3D or mixed. 3D only for what a screen cannot show (stage 1's 3D rule).
+   - `Why this company:` one line on why it belongs to this company and no other.
+
+   The three differ from each other in objects and in metaphor. Then `## Picked` names one,
+   with `Metaphor:`, `Objects:` and `Shapes:` lines and a line on why. In client work the
+   user picks; present the three and wait. Then run the concept gate against the project's
+   cross-company ledger, `concept-ledger.jsonl` at the project root beside `style-ledger.md`:
+   `node <plugin>/skills/video-direction/scripts/concept-check.mjs video-work/<slug>/concept.md --ledger concept-ledger.jsonl --record <slug>`.
+   It FAILs when the picked objects share a synonym group (cube, block, box and tile are one
+   group; track, lane, belt and log another; gate, arch, portal and door another) with any
+   earlier piece's, naming the piece and the word, and when there are fewer than three
+   concepts or two of them share an object group. On PASS, `--record` adds the pick to the
+   ledger, so the next company is checked against this one. A FAIL means new objects from
+   this company's product, never new names for the old ones.
+   When the picked concept has a 3D beat, its scene is written fresh as
+   `video-work/<slug>/3d/scene/build.py` (with `spec.schema.json`) from the concept's
+   objects, shapes and camera, using the kit's craft helpers (`kit/README.md`). The kit holds
+   no scene to pick: finished scenes sit in `kit/past-scenes/` as code examples, and the
+   runner refuses them and copies of them.
 2. **Style direction** — name the style from the roster, list the 2–3 signature moves
    this video uses, and note the variant axes chosen (so repeat videos vary
    deliberately). This pick also selects the HyperFrames workflow route. Read the
@@ -248,18 +283,30 @@ thinking it hung. Renders longer than ~60s should surface progress.
    piece (its README has the copy commands and the replace order) and keeps its structure.
    The starter ships passing `hyperframes check`, `css-collision.mjs` and the motion critic,
    and its README's nine choreography rules are why; read them before moving a tween.
-   **3D beats come from the kit**, never hand-built in Blender:
-   `node <plugin>/skills/video-direction/kit/run.mjs <type> <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`
-   (headless Blender; types and spec rules in `kit/README.md`; `stream-from-log` is built).
-   The spec's palette comes from `motion-brand.md`. Read every checkpoint still it writes,
-   run `stills-check.mjs` on each stills folder, then copy the shot MP4s into
-   `composition/assets/` under the names the composition's `<video>` clips point at. Two
-   kit rulings: emission on anything continuous (lines, trails, the log, surfaces) stays at
-   or under 1.0, and only a momentary flash (a commit, the scan sweep) may peak at 2.2; in
-   the mechanism shot every copy must land inside the shot, while in the payoff copies may
-   still be in flight at the end because the stream is the point. `validateSpec` enforces
-   the landing rule. A full render (no `--frames`, `--samples` or `--shot`) writes
-   `receipts/kit.json`; a fast partial render is a test and writes none.
+   **3D beats are this piece's own scene, rendered by the kit runner**, never hand-built in
+   Blender and never an earlier piece's scene. The scene is `video-work/<slug>/3d/scene/`
+   (`build.py` + `spec.schema.json`, optional `checks.mjs`), written at stage 1b from the
+   picked concept with the kit's craft helpers (`kit/README.md` lists them):
+   `node <plugin>/skills/video-direction/kit/run.mjs video-work/<slug>/3d/scene <spec.json> --out video-work/<slug>/3d --piece video-work/<slug>`
+   (headless Blender). It refuses any folder under `kit/past-scenes/` and any copy of one.
+   The spec's palette comes from `motion-brand.md`. Render a fast test first
+   (`--frames 30 --samples 8`), read every checkpoint still it writes, run
+   `stills-check.mjs` on each stills folder. **Then the scene-similarity gate**, after every
+   full render:
+   `node <plugin>/skills/video-direction/scripts/scene-similarity.mjs video-work/<slug>/3d/<shot>-stills [...] --against <earlier piece>/3d/<shot>-stills [--against ...] --piece video-work/<slug>`,
+   with one `--against` for every earlier piece's 3D stills folder (every other
+   `video-work/*/3d/*-stills` in the project, and the earlier pieces the concept ledger
+   names). It compares every still with every earlier still, independent of colour, and a
+   FAIL blocks the render: the scene shows an earlier piece's objects again, so go back to
+   stage 1b. The first piece with 3D passes `--first-piece` instead of `--against`. It needs
+   macOS (Apple Vision, compiled once with `swiftc`); `not measured` is a fail. Only after it
+   passes, copy the shot MP4s into `composition/assets/` under the names the composition's
+   `<video>` clips point at. Kit rulings for every scene: emission on anything continuous
+   (lines, trails, surfaces) stays at or under 1.0, and only a momentary flash may peak at
+   2.2; any timing rule the scene needs (an object must land inside the shot) goes in its
+   `checks.mjs`, so the runner refuses a spec that breaks it. A full render (no `--frames`,
+   `--samples` or `--shot`) writes `receipts/kit.json`; a fast partial render is a test and
+   writes none. A scene-similarity PASS writes `receipts/scene-similarity.json`.
    **Audio sub-step (before the final render).** One rule covers every tier: a finished
    drop-in track already in `composition/audio/` is used as-is and skips the mix (and its
    receipt); otherwise the audio is built here, the stage-3 VO lines (or the tier's
@@ -388,11 +435,12 @@ thinking it hung. Renders longer than ~60s should surface progress.
       the prompt so the reviewer knows what real UI it holds, and writes `review/prompt.md` = `references/second-review.md` +
       `references/fix-notes.md` F1-F18 (`--reference <dir>` points it at other product
       screens). It FAILs when the video cannot be seen in full, and when a gate receipt is
-      missing from `video-work/<slug>/receipts/`. Exactly seven gates write a receipt, as
+      missing from `video-work/<slug>/receipts/`. Exactly eight gates write a receipt, as
       `<gate>.json` there on PASS: `css-collision.mjs`, `unfilled.mjs`, `motion-floor.mjs`
       (hashing `composition/index.html`) and `motion-pixels.mjs` (hashing the render), all
-      required on every piece; `kit/run.mjs` on a full render, required when a board row
-      says 3D; `vo-check.mjs` and `mix.mjs`, required whenever `vo/*.mp3` files exist (or the
+      required on every piece; `kit/run.mjs` on a full render and `scene-similarity.mjs`
+      (hashing the 3D stills and every earlier still it compared), both required when a
+      board row says 3D; `vo-check.mjs` and `mix.mjs`, required whenever `vo/*.mp3` files exist (or the
       treatment's audio mode says VO and `vo/lines.json` is written).
       The motion-pixels receipt must also be for the MP4 under review. Each receipt carries the sha256 of the files
       the gate judged, and a gate that FAILs or cannot measure deletes its receipt, so an
@@ -413,10 +461,10 @@ thinking it hung. Renders longer than ~60s should surface progress.
       prints `reviewers disagree on F<n>`; look at that F-id's stills against `reference/`
       yourself, fix what is real, and never break the tie by picking the kinder reply. **A non-PASS goes back to the stage the finding
       names, never to the user**: F1 to stage 0 and the `[ui]` beats; F2 and F3 to the
-      stage-1 concept check and the kit spec; F5 to the boards and the build (the opening
+      stage-1 claim line, the stage-1b concept and the piece's scene spec; F5 to the boards and the build (the opening
       beat's timing and its first frame's scale and contrast); F10 to the boards; F9 to the
       choreography columns; F4 (with `css-collision.mjs` re-run), F6 and F8 to the build; F7
-      to the caption gate; F11, F13, F14 and F18 to the build (the template README states them as build rules); F12 to the caption gate; F15 to the kit spec beside the UI beats it must agree with; F16 and F17 to the boards and VO script; a NEW finding to whichever stage owns what it describes. Fix,
+      to the caption gate; F11, F13, F14 and F18 to the build (the template README states them as build rules); F12 to the caption gate; F15 to the scene spec beside the UI beats it must agree with; F16 and F17 to the boards and VO script; a NEW finding to whichever stage owns what it describes. Fix,
       then restart this checklist at step 1 and review again on two other fresh subagents.
       **Stopping rule (2026-11-29; fresh reviewers find new polish every round, so a loop
       with no end never converges):** the second round is a fix-check. Archive the first

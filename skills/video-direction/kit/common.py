@@ -1,5 +1,5 @@
 # skills/video-direction/kit/common.py
-# Shared Blender building blocks for every kit type: palette conversion, materials (the
+# Shared Blender craft for every piece's scene: palette conversion, materials (the
 # "less plastic" pass), rounded blocks, the area key/rim/fill rig, a tracked camera, render
 # settings, and keyframe helpers.
 #

@@ -116,6 +116,25 @@ piece's boxes-on-a-track is not.
 4. Run `scripts/scene-similarity.mjs` on the stills against every earlier piece's 3D stills. A
    FAIL blocks the render: the scene is too close to an earlier piece's image.
 
+## Scene similarity
+
+`scripts/scene-similarity.mjs` is the check that a scene is new. It compares every still of
+this piece with every 3D still of every earlier piece. Each still is made grayscale (the
+earlier ones also inverted) and embedded with Apple Vision's image feature print; the score is
+1 minus the distance between two prints, so 1 is identical and unrelated images sit near 0. A
+learned embedding is used because edge and gradient maps could match the same framing but
+could not tell the same objects from another camera apart from a different scene built with
+the same lights, floor and camera height.
+
+Calibration, on real renders (default threshold 0.21):
+
+| Pair | Scores |
+|---|---|
+| an earlier piece's scene reused with new labels, another palette (light vs dark) and another camera | 0.25 to 0.54 (every pair) |
+| one scene rendered in a light and a dark palette | 0.51 to 0.66 |
+| a scene built with the same craft around different objects | at most 0.16 |
+| 2D product UI frames, unrelated films | at most 0.13 |
+
 `past-scenes/` shows how the helpers were used before (one scene with timing in a JSON file read
 by both `build.py` and `checks.mjs`; a camera kept three-quarter so a near object does not hide
 the subject). Read them for craft. Do not copy their objects, layout or metaphor.

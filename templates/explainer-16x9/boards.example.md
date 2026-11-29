@@ -7,6 +7,10 @@ names unless you also change the stamps (`data-rule`) and tweens in the composit
 the coverage rule against your ledger before you keep them (it needs two names the brand's
 last two videos did not use).
 
+Rows 3 and 7 are an example placement for 3D. Your piece's visual concept (`concept.md`,
+SKILL.md stage 1b) decides whether there is any 3D, where it goes and what it shows; move or
+delete those rows to match it.
+
 Runtime 44.5s, 1920×1080, 30fps. VO placed at the caption offsets; captions burned in.
 
 | # | Start | Role | Content | Camera | Entrance | State change | Transition out |
