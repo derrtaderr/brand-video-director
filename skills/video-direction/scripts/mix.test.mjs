@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { mixFilter, mixVerdict } from "./mix-core.mjs";
+import { mixFilter, mixVerdict, stemGains, parseLoudnorm } from "./mix-core.mjs";
 import { runMix } from "./mix.mjs";
 import { SAMPLE_PIECE, SAMPLE_BED, sampleSkip } from "./fixtures/samples.mjs";
 
@@ -19,14 +19,14 @@ test("mixFilter delays each VO line by its offset and mixes three inputs with sf
   assert.match(f, /adelay=4400\|4400/);
   assert.match(f, /amix=inputs=3/);
   assert.match(f, /\[3:a\]/);
-  assert.match(f, /volume='if\(lt\(t\\,40\)\\,0\.085/);
   assert.match(f, /atrim=0:44\.5/);
 });
 
-test("mixFilter without sfx mixes two inputs and uses a flat bed level", () => {
-  const f = mixFilter({ vo: vo2, bed: "bed.wav", duration: 10, bedLevel: 0.1 });
+test("mixFilter without sfx mixes two inputs and has no swell unless asked", () => {
+  const f = mixFilter({ vo: vo2, bed: "bed.wav", duration: 10, gains: { vo: 0, bed: -6 } });
   assert.match(f, /amix=inputs=2/);
-  assert.match(f, /volume=0\.1/);
+  assert.match(f, /volume=-6dB/);
+  assert.doesNotMatch(f, /if\(lt\(t/);
 });
 
 test("mixFilter rejects an empty VO list and a bad offset", () => {
@@ -100,7 +100,7 @@ test("CLI: the final loudness cannot be read -> not measured, exit 2, and the re
   const bin = join(p, "bin");
   mkdirSync(bin);
   // Pass every call through, except the post-master loudnorm measurement of the final track.
-  writeFileSync(join(bin, "ffmpeg"), `#!/bin/sh\ncase "$*" in *raw.wav*) ;; *print_format=json*) exit 0 ;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "ffmpeg"), `#!/bin/sh\ncase "$*" in *raw.wav*) ;; *filter_complex*) ;; *print_format=json*) exit 0 ;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
   const audio = join(p, "composition", "audio");
   mkdirSync(audio, { recursive: true });
   spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=1", join(p, "vo.wav")]);
@@ -112,4 +112,46 @@ test("CLI: the final loudness cannot be read -> not measured, exit 2, and the re
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stdout.split("\n")[0], /^MIX .*track\.wav: not measured/);
   assert.equal(existsSync(join(p, "receipts", "mix.json")), false);
+});
+
+test("stemGains sets VO to -16 LUFS, the bed to -22 LUFS on its own, sfx peaks 8 dB under VO peaks", () => {
+  const g = stemGains({ voLufs: -24, voPeakDb: -6, bedLufs: -34, sfxPeakDb: -1 });
+  assert.equal(g.vo, 8);
+  assert.equal(g.bed, 12);
+  assert.equal(g.sfx, -5, "VO peaks at -6+8=2, so sfx peaks at -6: -1 + -5");
+  assert.equal(stemGains({ voLufs: -16, voPeakDb: -3, bedLufs: -10 }).bed, -12, "a loud bed comes down by the same rule");
+  assert.equal(stemGains({ voLufs: -16, voPeakDb: -3, bedLufs: -10 }).sfx, null);
+  assert.throws(() => stemGains({ voLufs: -Infinity, voPeakDb: -3, bedLufs: -20 }), /VO loudness/);
+  assert.throws(() => stemGains({ voLufs: -16, voPeakDb: -3, bedLufs: NaN }), /bed loudness/);
+});
+
+test("mixFilter: bed gain from measurement, a 2.5 kHz dip, one VO-keyed ducker, stems out", () => {
+  const f = mixFilter({ vo: vo2, bed: "bed.wav", sfx: "bus.wav", duration: 44.5, swellFrom: 40, gains: { vo: 3, bed: 11.5, sfx: -4 } });
+  assert.doesNotMatch(f, /0\.085/);
+  assert.match(f, /volume=11\.5dB,equalizer=f=2500:t=q:w=1:g=-2\.5/);
+  assert.match(f, /sidechaincompress=[^;]*attack=18[^;]*release=500/);
+  assert.equal((f.match(/sidechaincompress/g) || []).length, 1, "one ducker, no extra static cut");
+  assert.match(f, /volume=3dB/);
+  assert.match(f, /volume=-4dB/);
+  for (const l of ["[mix]", "[vostem]", "[bedstem]"]) assert.ok(f.includes(l), l);
+  assert.match(f, /if\(lt\(t\\,40\)/, "the swell lifts into the end");
+});
+
+const tone = (file, f, d, db) => spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=f=${f}:d=${d}`, "-af", `volume=${db}dB`, "-ar", "48000", file]);
+const lufs = (file) => Number(parseLoudnorm(spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-af", "loudnorm=print_format=json", "-f", "null", "-"], { encoding: "utf8" }).stderr).input_i);
+
+test("runMix sets the bed by measured loudness: beds 20 dB apart land at the same level", (t) => {
+  if (!FFMPEG_OK) return t.skip("ffmpeg or ffprobe is not available on this machine");
+  const levels = [];
+  for (const bedDb of [-22, -2]) { // lavfi sine is -18 dBFS, so these beds sit near -44 and -24 LUFS
+    const d = mkdtempSync(join(tmpdir(), "mix-lufs-"));
+    tone(join(d, "a.wav"), 300, 2, -10);
+    tone(join(d, "b.wav"), 350, 2, -10);
+    tone(join(d, "bed.wav"), 180, 8, bedDb);
+    const r = runMix({ vo: [{ file: "a.wav", offsetMs: 500 }, { file: "b.wav", offsetMs: 4000 }], bed: "bed.wav", duration: 7 }, d, join(d, "track.wav"));
+    assert.equal(r.ok, true, r.errors?.join(" "));
+    assert.ok(Math.abs(r.gains.bed - (-22 - lufs(join(d, "bed.wav")))) < 0.6, `bed gain ${r.gains.bed}`);
+    levels.push(lufs(r.stems.bed));
+  }
+  assert.ok(Math.abs(levels[0] - levels[1]) < 1, `bed stems ${levels}`);
 });

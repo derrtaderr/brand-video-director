@@ -283,7 +283,11 @@ thinking it hung. Renders longer than ~60s should surface progress.
    `node <plugin>/skills/video-direction/scripts/mix.mjs --plan video-work/<slug>/mix.json --out video-work/<slug>/composition/audio/track.wav`,
    where the plan is `{vo:[{file,offsetMs}], bed, sfx?, duration}` with the VO offsets read
    off the boards; paths inside it are relative to the plan file (`vo/b1.mp3`,
-   `sfx/sfx-bus.wav`). It masters two-pass to -14 LUFS / -1.5 dBTP, FAILs on dead air, and on
+   `sfx/sfx-bus.wav`). Levels come from measurement, never a fixed gain (generated beds differ
+   by 10 dB or more): each stem is measured first, the VO set to -16 LUFS, the bed to about
+   -22 LUFS on its own with a 2.5 dB dip at 2.5 kHz under one VO-keyed ducker (about 8 dB,
+   18 ms attack, 500 ms release; no extra static cut), the SFX bus to peak 8 dB under the VO
+   peaks; `swellFrom` lifts the bed gently into the end. It masters two-pass to -14 LUFS / -1.5 dBTP, FAILs on dead air, and on
    PASS writes `receipts/mix.json`. A bed shorter than the piece fails; crossfade-extend it
    first.
    **Before any render, five gates in this order.** First `npx hyperframes check`. Then the
