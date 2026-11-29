@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { extractTokens, extractCopy, findLogoSvg, findAssetUrls } from "./scrape-core.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const fx = (n) => readFileSync(join(here, "fixtures", "scrape", n), "utf8");
+const CLI = join(here, "scrape.mjs");
+
+test("extractTokens finds colour custom properties (hex and lab()), deduplicated", () => {
+  const t = extractTokens(fx("ossaby.css"));
+  assert.ok(t.some((x) => x.name === "--ossaby-surface-canvas" && x.value === "#14161a"));
+  assert.ok(t.some((x) => x.name === "--ossaby-brand-palette-pine" && x.value === "#0b6e4f"));
+  assert.ok(t.some((x) => x.name === "--ossaby-brand-palette-sage" && x.value === "lab(77.5% -22.4 9.1)"));
+  const keys = t.map((x) => x.name + "=" + x.value);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(!t.some((x) => x.value === "12px" || x.value === "600"));
+});
+
+test("extractTokens ignores non-colour values", () => {
+  const t = extractTokens(":root{--a:12px;--b:#fff;--c:oklch(0.5 0.1 200);--d:bold}");
+  assert.deepEqual(t.map((x) => x.name), ["--b", "--c"]);
+});
+
+test("findLogoSvg returns a standalone paths-only svg", () => {
+  const s = findLogoSvg(fx("ossaby-home.html"));
+  assert.ok(s.startsWith("<svg"));
+  assert.equal((s.match(/<path/g) || []).length, 5);
+  assert.ok(!/<line|<rect|<g[ >]/.test(s));
+  assert.match(s, /viewBox="0 -40 980 360"/);
+  assert.match(s, /xmlns=/);
+});
+
+test("findLogoSvg returns null when absent", () => {
+  assert.equal(findLogoSvg("<html><body>hi</body></html>"), null);
+});
+
+test("findAssetUrls separates icons from customer logos", () => {
+  const a = findAssetUrls(fx("ossaby-home.html"), "https://www.ossaby.example/");
+  assert.ok(a.icons.includes("https://www.ossaby.example/home-v2/icons/tile-warehouse.svg"));
+  assert.ok(a.icons.includes("https://www.ossaby.example/home-v2/icons/tile-erp.svg"), "data-src counts");
+  assert.ok(a.customerLogos.includes("https://www.ossaby.example/customer-logos/plover-labs.svg"));
+  assert.ok(a.customerLogos.includes("https://www.ossaby.example/media/kestrelworks.svg"), "inside the customers section, nested divs");
+  assert.deepEqual(a.logos, ["https://www.ossaby.example/brand/ossaby-logo.svg"]);
+  assert.ok(!a.icons.some((u) => u.includes("customer-logos")));
+  assert.ok(!a.logos.some((u) => u.includes("customer-logos")));
+});
+
+test("extractCopy returns clean visible lines", () => {
+  const c = extractCopy(fx("ossaby-home.html"));
+  assert.ok(c.some((l) => l.includes("Your ledgers,")));
+  assert.ok(c.includes("Ossaby matches every bank line to its entry & flags the ones that drift."), "entities decoded");
+  assert.ok(c.every((l) => !l.includes("<") && !l.includes(">")));
+  assert.ok(!c.some((l) => l.includes("color:red") || l.includes("__x")));
+  assert.equal(new Set(c).size, c.length);
+});
+
+test("CLI --no-network: image-mock fixture sets hasProductVisuals", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "image-mock.html")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout.split("\n")[0], /^SCRAPE .*: PASS/);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.hasProductVisuals, true);
+});
+
+test("CLI --no-network: the synthetic brand fixture writes manifest and logo", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://www.ossaby.example/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "ossaby-home.html"), "--css", join(here, "fixtures", "scrape", "ossaby.css")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.ok(m.tokens.length > 5);
+  assert.ok(m.logoSvg.startsWith("<svg"));
+  assert.ok(existsSync(join(out, "logo.svg")));
+  assert.ok(m.fonts.some((f) => /Quillon/i.test(f)));
+  assert.ok(m.fonts.some((f) => /LedgerSerif/i.test(f)));
+  assert.ok(Array.isArray(m.captures) && Array.isArray(m.crops));
+});
+
+test("CLI with no url exits 2", () => {
+  const r = spawnSync("node", [CLI], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+});
+
+test("customers span survives nested divs; later logos stay customerLogos", () => {
+  const h = '<main><section class="customers"><div><div><img src="/a/customer-logos/one.svg"/></div></div><div><div><img src="/x/two.svg"/></div></div><div><img src="/x/last.svg"/></div></section><img src="/icons/tile-pg.svg"/><a href="/customers/story"></a></main>';
+  const a = findAssetUrls(h, "https://x.com/");
+  assert.ok(a.customerLogos.includes("https://x.com/x/last.svg"));
+  assert.deepEqual(a.icons, ["https://x.com/icons/tile-pg.svg"]);
+});
+
+test("findLogoSvg picks the brand svg over a larger customer svg", () => {
+  const cust = '<section class="customers"><svg aria-label="Acme" role="img" viewBox="0 0 9 9"><path d="M0"/><path d="M1"/><path d="M2"/></svg></section>';
+  const brand = '<footer><svg aria-label="Ossaby" role="img" viewBox="0 0 5 5"><path d="M0"/></svg></footer>';
+  const s = findLogoSvg(cust + brand, "ossaby");
+  assert.match(s, /viewBox="0 0 5 5"/);
+  assert.equal(findLogoSvg(cust, null), null);
+});
+
+test("CLI: missing chrome is a FAIL on line 1, exit 1", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--html", join(here, "fixtures", "scrape", "image-mock.html"), "--chrome", "/nonexistent/chrome"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout.split("\n")[0], /^SCRAPE .*: FAIL \(no capture:/);
+});
+
+test("CLI: no slices (ffmpeg missing) is FAIL, exit 1", async () => {
+  const { writeFileSync, chmodSync } = await import("node:fs");
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const fake = join(out, "fake-chrome.sh");
+  writeFileSync(fake, '#!/bin/sh\nfor a in "$@"; do case "$a" in --screenshot=*) printf x > "${a#--screenshot=}";; esac; done\n');
+  chmodSync(fake, 0o755);
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--html", join(here, "fixtures", "scrape", "image-mock.html"), "--chrome", fake, "--ffmpeg", "/nonexistent/ffmpeg"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout.split("\n")[0], /^SCRAPE .*: FAIL \(no slices/);
+});
+
+test("CLI prints a visible logo note when no svg matches the brand", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "ossaby-home.html")], { encoding: "utf8" });
+  assert.match(r.stdout, /logo: none matched brand "example" \(pass --name to set it\)/);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.logoSvg, null);
+  assert.match(m.logoNote, /none matched/);
+});
+
+test("the usage line documents --chrome and its macOS default", () => {
+  const r = spawnSync("node", [CLI], { encoding: "utf8" });
+  assert.match(r.stderr, /--chrome <path> \(default: macOS Google Chrome\)/);
+});

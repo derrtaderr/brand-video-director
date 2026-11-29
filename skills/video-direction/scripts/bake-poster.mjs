@@ -6,9 +6,9 @@
 // and audio stay exactly as rendered, so audio sync cannot drift. The script probes the
 // video before and after and keeps the original if anything moved.
 // Usage: node bake-poster.mjs <video.mp4> <poster.jpg|png> [--out <path>]
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const USAGE = "usage: bake-poster.mjs <video.mp4> <poster.jpg|png> [--out <path>]";
@@ -106,4 +106,4 @@ function main() {
   console.log(`POSTER ${out}: baked as frame 0 (${after.frames} frames at ${after.fps}fps, ${after.duration.toFixed(3)}s, audio ${after.audio ? "copied" : "none"})`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) main();

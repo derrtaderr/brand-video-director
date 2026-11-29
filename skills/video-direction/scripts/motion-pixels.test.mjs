@@ -161,3 +161,18 @@ test("CLI: an archetype with no floor is a fail that names the fix", (t) => {
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /has no motion floor/);
 });
+
+test("CLI: a PASS writes receipts/motion-pixels.json hashing the mp4; a FAIL deletes it", (t) => {
+  if (!FFMPEG_OK) return t.skip("ffmpeg or ffprobe is not available on this machine");
+  const piece = makePiece("Launch Film", TWO_BEATS);
+  const mp4 = join(piece, "renders", "film.mp4");
+  render(mp4, "testsrc=s=160x160:r=30:d=6");
+  assert.equal(spawnSync(process.execPath, [CLI, mp4, "--piece", piece], { encoding: "utf8" }).status, 0);
+  const f = join(piece, "receipts", "motion-pixels.json");
+  const rc = JSON.parse(readFileSync(f, "utf8"));
+  assert.equal(rc.result, "PASS");
+  assert.deepEqual(rc.files, ["film.mp4"]);
+  render(mp4, "color=c=gray:s=160x160:r=30:d=6");
+  assert.equal(spawnSync(process.execPath, [CLI, mp4, "--piece", piece], { encoding: "utf8" }).status, 1);
+  assert.equal(existsSync(f), false);
+});

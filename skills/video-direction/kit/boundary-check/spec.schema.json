@@ -1,0 +1,217 @@
+{
+  "$comment": "boundary-check: requests travel up lanes toward a gate, each is scanned, good ones pass in the accent colour to the destination platform, bad ones halt at the gate, turn the blocked colour and sink away. Validated by kit/runner-core.mjs (the JSON-schema subset) plus the cross-field rules in crossChecks['boundary-check'], whose timing mirrors TIMING in build.py.",
+  "type": "object",
+  "required": [
+    "palette",
+    "shots",
+    "checkpoints"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "palette": {
+      "type": "object",
+      "required": [
+        "canvas",
+        "source",
+        "gate",
+        "accent",
+        "blocked",
+        "destination"
+      ],
+      "properties": {
+        "canvas": {
+          "$ref": "#hex",
+          "description": "world and background"
+        },
+        "source": {
+          "$ref": "#hex",
+          "description": "the source stacks requests leave from"
+        },
+        "gate": {
+          "$ref": "#hex",
+          "description": "the gate arch blocks and the scan bar at rest"
+        },
+        "accent": {
+          "$ref": "#hex",
+          "description": "a request that passed, and the edges of the lane past the gate"
+        },
+        "blocked": {
+          "$ref": "#hex",
+          "description": "a request that was stopped"
+        },
+        "destination": {
+          "$ref": "#hex",
+          "description": "top of the destination platform"
+        },
+        "request": {
+          "$ref": "#hex",
+          "description": "optional: a request before it is inspected (default: source lifted toward white)"
+        },
+        "scan": {
+          "$ref": "#hex",
+          "description": "optional: the scan bar's sweep flash (default: gate lifted toward white)"
+        },
+        "lane": {
+          "$ref": "#hex",
+          "description": "optional: the light stripe of the lanes (default: source lifted)"
+        },
+        "accentDeep": {
+          "$ref": "#hex",
+          "description": "optional: bottom of a passed request's gradient"
+        },
+        "blockedDeep": {
+          "$ref": "#hex",
+          "description": "optional: bottom of a stopped request's gradient"
+        },
+        "stored": {
+          "$ref": "#hex",
+          "description": "optional: rows already stored on the platform"
+        },
+        "destinationDeep": {
+          "$ref": "#hex",
+          "description": "optional: bottom of the platform gradient"
+        },
+        "floor": {
+          "$ref": "#hex",
+          "description": "optional: the floor (default canvas, lifted slightly)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "shots": {
+      "type": "object",
+      "required": [
+        "mechanism",
+        "payoff"
+      ],
+      "properties": {
+        "mechanism": {
+          "type": "object",
+          "required": [
+            "frames",
+            "requests"
+          ],
+          "properties": {
+            "frames": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 1800
+            },
+            "requests": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "$ref": "#request"
+              },
+              "description": "one lane, one gate; each request is {t: the frame it leaves the source, ok: passes or is stopped}. Needs at least one of each."
+            }
+          },
+          "additionalProperties": false
+        },
+        "payoff": {
+          "type": "object",
+          "required": [
+            "frames",
+            "lanes"
+          ],
+          "properties": {
+            "frames": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 1800
+            },
+            "lanes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3,
+              "description": "source lanes through the one gate; at most 3, the payoff camera frames three"
+            },
+            "requests": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "$ref": "#payoffRequest"
+              },
+              "description": "optional; assigned to lanes round-robin. Default: a generated stream already flowing at frame 1, about one in four stopped."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "checkpoints": {
+      "type": "object",
+      "additionalType": "array",
+      "properties": {
+        "mechanism": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "payoff": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hex": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "patternName": "a #rrggbb hex colour"
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "t",
+        "ok"
+      ],
+      "properties": {
+        "t": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "payoffRequest": {
+      "type": "object",
+      "required": [
+        "t",
+        "ok"
+      ],
+      "properties": {
+        "t": {
+          "type": "integer",
+          "minimum": -90,
+          "description": "may be before frame 1 (down to -90) so the stream is already flowing"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

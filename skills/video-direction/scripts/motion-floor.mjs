@@ -2,8 +2,9 @@
 // skills/video-direction/scripts/motion-floor.mjs
 // The motion critic. Runs after `npx hyperframes check` and before `npx hyperframes render`.
 // Usage: node motion-floor.mjs --piece video-work/<slug> [--brand motion-brand.md] [--animation-map <path>] [--ledger style-ledger.md]
+// Exit 0 PASS, 1 FAIL, 2 usage error or not measured (the animation map could not run).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { join, dirname, basename } from "node:path";
+import { join, dirname, basename, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -13,12 +14,13 @@ import { parseBoards, lintChoreography } from "./boards.mjs";
 import { parseComposition, parseReadables, parseFrame } from "./composition.mjs";
 import { evaluateFloor } from "./evaluate.mjs";
 import { checkCoverage } from "./coverage.mjs";
+import { recordPass, removeReceipt } from "./receipts.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const piece = opt("--piece");
-if (!piece) { console.error("usage: motion-floor.mjs --piece video-work/<slug> [--brand motion-brand.md] [--animation-map <path>] [--ledger style-ledger.md]"); process.exit(2); }
+if (!piece) { console.log("MOTION FLOOR usage: FAIL"); console.error("usage: motion-floor.mjs --piece video-work/<slug> [--brand motion-brand.md] [--animation-map <path>] [--ledger style-ledger.md]"); process.exit(2); }
 
 const compDir = join(piece, "composition");
 const outDir = join(compDir, ".hyperframes", "anim-map");
@@ -29,10 +31,14 @@ const NEEDS = "a piece needs style.md, boards.md and composition/index.html";
 function finish(archetype, result, extra = {}) {
   const record = { piece, archetype, pass: result.pass, checks: result.checks, ...extra, at: new Date().toISOString() };
   writeFileSync(join(outDir, "motion-floor.json"), JSON.stringify(record, null, 2));
-  console.log(`MOTION FLOOR ${archetype}: ${result.pass ? "PASS" : "FAIL"}`);
+  const notMeasured = !result.pass && result.checks.some((c) => c.name === "measured" && !c.pass);
+  console.log(`MOTION FLOOR ${archetype}: ${result.pass ? "PASS" : notMeasured ? "not measured" : "FAIL"}`);
   for (const c of result.checks) console.log(`  [${c.pass ? "ok" : "FAIL"}] ${c.name}: ${c.evidence}`);
   for (const n of extra.notes ?? []) console.log(`  note: ${n}`);
-  process.exit(result.pass ? 0 : 1);
+  // The receipt hashes composition/index.html, so a composition edited after the PASS is stale.
+  if (result.pass) recordPass(resolve(piece), "motion-floor", join(resolve(compDir), "index.html"));
+  else removeReceipt(resolve(piece), "motion-floor");
+  process.exit(result.pass ? 0 : notMeasured ? 2 : 1);
 }
 
 // Signature moves are only the numbered lines inside the "**Signature moves" section of

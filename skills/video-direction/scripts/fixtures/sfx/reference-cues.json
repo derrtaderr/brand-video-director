@@ -1,0 +1,187 @@
+[
+ {
+  "sound": "tick",
+  "t": 2.3,
+  "gainDb": -20
+ },
+ {
+  "sound": "whoosh",
+  "t": 3.95,
+  "gainDb": -22
+ },
+ {
+  "sound": "typing",
+  "t": 4.86,
+  "gainDb": -20
+ },
+ {
+  "sound": "typing",
+  "t": 5.34,
+  "gainDb": -22
+ },
+ {
+  "sound": "whoosh",
+  "t": 9.2,
+  "gainDb": -22
+ },
+ {
+  "sound": "scan",
+  "t": 9.3,
+  "gainDb": -24
+ },
+ {
+  "sound": "power",
+  "t": 10.35,
+  "gainDb": -24
+ },
+ {
+  "sound": "tick",
+  "t": 14.17,
+  "gainDb": -15
+ },
+ {
+  "sound": "tick",
+  "t": 15.1,
+  "gainDb": -15
+ },
+ {
+  "sound": "tick",
+  "t": 16.03,
+  "gainDb": -15
+ },
+ {
+  "sound": "tick",
+  "t": 17.03,
+  "gainDb": -15
+ },
+ {
+  "sound": "tick",
+  "t": 17.97,
+  "gainDb": -15
+ },
+ {
+  "sound": "whoosh",
+  "t": 18.1,
+  "gainDb": -22
+ },
+ {
+  "sound": "click",
+  "t": 20.52,
+  "gainDb": -14
+ },
+ {
+  "sound": "click",
+  "t": 22.05,
+  "gainDb": -19
+ },
+ {
+  "sound": "click",
+  "t": 22.2,
+  "gainDb": -19
+ },
+ {
+  "sound": "click",
+  "t": 22.35,
+  "gainDb": -19
+ },
+ {
+  "sound": "toggle",
+  "t": 23.42,
+  "gainDb": -15
+ },
+ {
+  "sound": "whoosh",
+  "t": 25.85,
+  "gainDb": -22
+ },
+ {
+  "sound": "click",
+  "t": 27.27,
+  "gainDb": -13
+ },
+ {
+  "sound": "success",
+  "t": 27.6,
+  "gainDb": -16
+ },
+ {
+  "sound": "tick",
+  "t": 28.9,
+  "gainDb": -22
+ },
+ {
+  "sound": "tick",
+  "t": 29.12,
+  "gainDb": -22
+ },
+ {
+  "sound": "tick",
+  "t": 29.34,
+  "gainDb": -22
+ },
+ {
+  "sound": "whoosh",
+  "t": 32.4,
+  "gainDb": -22
+ },
+ {
+  "sound": "count",
+  "t": 33.65,
+  "gainDb": -20
+ },
+ {
+  "sound": "whoosh",
+  "t": 35.5,
+  "gainDb": -22
+ },
+ {
+  "sound": "tick",
+  "t": 37.07,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 37.4,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 37.73,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 38.2,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 38.53,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 38.87,
+  "gainDb": -21
+ },
+ {
+  "sound": "tick",
+  "t": 39.33,
+  "gainDb": -21
+ },
+ {
+  "sound": "whoosh",
+  "t": 39.55,
+  "gainDb": -22
+ },
+ {
+  "sound": "tick",
+  "t": 39.67,
+  "gainDb": -21
+ },
+ {
+  "sound": "chime",
+  "t": 40.25,
+  "gainDb": -16
+ }
+]

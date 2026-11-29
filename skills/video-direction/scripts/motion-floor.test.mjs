@@ -58,35 +58,35 @@ test("passes on a good piece and writes motion-floor.json", () => {
   assert.equal(out.archetype, "Launch Film");
 });
 
-test("an empty map is FAIL not measured, exit 1", () => {
+test("an empty map is not measured, exit 2", () => {
   const r = run(makePiece(), { FAKE_MAP_MODE: "empty" });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.stdout, /FAIL\] measured: not measured/);
 });
 
-test("a crashing map script is FAIL not measured with the fix named, exit 1", () => {
+test("a crashing map script is not measured with the fix named, exit 2", () => {
   const piece = makePiece();
   const r = run(piece, { FAKE_MAP_MODE: "crash" });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.stdout, /not measured/);
   assert.match(r.stdout, /npx hyperframes skills update/);
   assert.ok(existsSync(join(piece, "composition", ".hyperframes", "anim-map", "motion-floor.json")));
 });
 
-test("an explicit --animation-map that does not exist is FAIL not measured naming that path, exit 1", () => {
+test("an explicit --animation-map that does not exist is not measured naming that path, exit 2", () => {
   const r = spawnSync(process.execPath, [CLI, "--piece", makePiece(), "--animation-map", "/nonexistent/animation-map.mjs"], { encoding: "utf8" });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.stdout, /not measured/);
   assert.match(r.stdout, /\/nonexistent\/animation-map\.mjs/);
 });
 
-test("no --animation-map and no HF_ANIMATION_MAP with nothing installed is FAIL not measured, exit 1", () => {
+test("no --animation-map and no HF_ANIMATION_MAP with nothing installed is not measured, exit 2", () => {
   const emptyHome = mkdtempSync(join(tmpdir(), "home-"));
   const r = spawnSync(process.execPath, [CLI, "--piece", makePiece()], {
     encoding: "utf8",
     env: { ...process.env, HOME: emptyHome, HF_ANIMATION_MAP: "" },
   });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.stdout, /not measured: no animation-map script found/);
 });
 
@@ -106,7 +106,7 @@ test("a --ledger path that does not exist is FAIL inputs, exit 1", () => {
 
 test("a map script that needs bootstrap consent names the env var to re-run with", () => {
   const r = run(makePiece(), { FAKE_MAP_MODE: "needs-bootstrap" });
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.stdout, /not measured/);
   assert.match(r.stdout, /re-run with HYPERFRAMES_SKILL_BOOTSTRAP_DEPS=1 to allow that/);
 });
@@ -194,4 +194,17 @@ test("a composition with no declared size passes no size, leaving the map's defa
   run(piece);
   const received = JSON.parse(readFileSync(join(piece, "composition", ".hyperframes", "anim-map", "received-args.json"), "utf8"));
   assert.equal(received.includes("--width"), false);
+});
+
+test("a PASS writes receipts/motion-floor.json hashing index.html; a later FAIL deletes it", () => {
+  const piece = makePiece();
+  assert.equal(run(piece).status, 0);
+  const f = join(piece, "receipts", "motion-floor.json");
+  const rc = JSON.parse(readFileSync(f, "utf8"));
+  assert.equal(rc.result, "PASS");
+  assert.deepEqual(rc.files, ["index.html"]);
+  assert.match(rc.sha256, /^[0-9a-f]{64}$/);
+  const r = run(piece, { FAKE_MAP_MODE: "crash" });
+  assert.notEqual(r.status, 0);
+  assert.equal(existsSync(f), false, "a not-measured run voids the earlier PASS");
 });

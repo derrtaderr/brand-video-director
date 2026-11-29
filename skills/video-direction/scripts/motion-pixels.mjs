@@ -5,13 +5,15 @@
 // changes. A tween that targets nothing, a timeline that never played, a beat that sits on
 // one frame: all pass a critic that reads declarations and a reviewer who reads stills.
 // Usage: node motion-pixels.mjs <rendered.mp4> --piece video-work/<slug> [--brand motion-brand.md] [--max-freeze 2] [--allow beat-<n>...]
+// Exit 0 PASS, 1 FAIL, 2 usage error or not measured (ffprobe or ffmpeg could not read the file).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArchetypeFloors, parseBrandMotion, resolveFloor } from "./floors.mjs";
 import { parseComposition } from "./composition.mjs";
 import { archetypeOf, parseFreezes, judgePixels } from "./motion-pixels-core.mjs";
+import { recordPass, removeReceipt } from "./receipts.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const USAGE = "usage: motion-pixels.mjs <rendered.mp4> --piece video-work/<slug> [--brand motion-brand.md] [--max-freeze 2] [--allow beat-<n>...]";
@@ -34,6 +36,7 @@ function parseArgs(argv) {
 
 const { mp4, piece, brand: brandPath, maxFreeze, allow } = parseArgs(process.argv.slice(2));
 if (!mp4 || !piece || !existsSync(mp4) || !Number.isFinite(maxFreeze)) {
+  console.log("MOTION PIXELS usage: FAIL");
   if (mp4 && !existsSync(mp4)) console.error(`motion-pixels.mjs: no such file: ${mp4}`);
   console.error(USAGE);
   process.exit(2);
@@ -42,10 +45,14 @@ if (!mp4 || !piece || !existsSync(mp4) || !Number.isFinite(maxFreeze)) {
 function finish(archetype, result, extra = {}) {
   const record = { file: mp4, piece, archetype, pass: result.pass, checks: result.checks, maxFreeze, allow, ...extra, at: new Date().toISOString() };
   writeFileSync(join(dirname(mp4), "motion-pixels.json"), JSON.stringify(record, null, 2));
-  console.log(`MOTION PIXELS ${archetype}: ${result.pass ? "PASS" : "FAIL"}`);
+  const notMeasured = !result.pass && result.checks.some((c) => c.name === "measured" && !c.pass);
+  console.log(`MOTION PIXELS ${archetype}: ${result.pass ? "PASS" : notMeasured ? "not measured" : "FAIL"}`);
   for (const c of result.checks) console.log(`  [${c.pass ? "ok" : "FAIL"}] ${c.name}: ${c.evidence}`);
   for (const n of extra.notes ?? []) console.log(`  note: ${n}`);
-  process.exit(result.pass ? 0 : 1);
+  // The receipt hashes the mp4 it measured; review-pack also checks it is the render under review.
+  if (result.pass) recordPass(resolve(piece), "motion-pixels", resolve(mp4));
+  else removeReceipt(resolve(piece), "motion-pixels");
+  process.exit(result.pass ? 0 : notMeasured ? 2 : 1);
 }
 const fail = (archetype, name, evidence, extra) => finish(archetype, { pass: false, checks: [{ name, pass: false, evidence }] }, extra);
 
