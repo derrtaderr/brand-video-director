@@ -271,12 +271,16 @@ thinking it hung. Renders longer than ~60s should surface progress.
    falls back a tier and never blocks the render. Record the mode that actually shipped
    (vo / music / silent) for QC.
    **Sound design** (any piece with UI actions, a 3D mechanism or a wordmark, when a key is
-   available): write a cue list (`[{sound, t, gainDb}]`) against the locked timeline using
-   the vocabulary and gains in `references/sound-design.md`, build the library once with
-   `node <plugin>/skills/video-direction/scripts/sfx.mjs generate --names click,toggle,whoosh,... --out video-work/<slug>/sfx [--key-file <json with api_key>]`
+   available): write a cue list (`[{sound, t, gainDb}]`) against the locked timeline from the
+   palette in `references/sound-design.md`: 3-4 soft-attack UI ticks pitched to the music key,
+   1-2 airy whooshes on scene changes only, one tuned pad swell into the 3D beat, one soft low
+   bloom at the payoff, a two-note rising chime on the logo; 6-9 in about 45 s, on motion and
+   never on every graphic, and never plain sine beeps. Build the library once, in the bed's key, with
+   `node <plugin>/skills/video-direction/scripts/sfx.mjs generate --names tick,whoosh,swell,bloom,chime --key "<music key>" --out video-work/<slug>/sfx [--key-file <json with api_key>]`
    (ElevenLabs sound generation on the user's own key, read from `ELEVENLABS_API_KEY` or the
-   key file the user points at, never bundled or committed; a near-silent result is
-   rejected, so regenerate it). `sfx.mjs derive --from <sound> --name tick --lib video-work/<slug>/sfx`
+   key file the user points at, never bundled or committed; a near-silent result, by peak or
+   by its loudest 400 ms, is regenerated once and then refused). `sfx.mjs mix` warns when the
+   cue count is outside 6-9 per 45 s. `sfx.mjs derive --from <sound> --name tick --lib video-work/<slug>/sfx`
    cuts short ticks from a sound already in the library and needs no key. Then
    `sfx.mjs mix --cues video-work/<slug>/sfx.json --lib video-work/<slug>/sfx --duration <seconds> --out video-work/<slug>/sfx/sfx-bus.wav`.
    Master:
