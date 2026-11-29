@@ -128,6 +128,14 @@ test("CLI prints a visible logo note when no svg matches the brand", () => {
   assert.match(m.logoNote, /none matched/);
 });
 
+test("CLI with --name given never tells you to pass --name", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "ossaby-home.html"), "--name", "Nomatch"], { encoding: "utf8" });
+  assert.match(r.stdout, /logo: none matched brand "Nomatch"/);
+  assert.doesNotMatch(r.stdout, /pass --name/);
+  assert.match(r.stdout, /from --name/);
+});
+
 test("the usage line documents --chrome and its macOS default", () => {
   const r = spawnSync("node", [CLI], { encoding: "utf8" });
   assert.match(r.stderr, /--chrome <path> \(default: macOS Google Chrome\)/);

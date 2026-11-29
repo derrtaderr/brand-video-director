@@ -92,7 +92,9 @@ async function main() {
   const logoSource = logoSvg ? "svg-aria-label" : logoImg ? logoImg.source : null;
   const logoUrl = logoImg ? logoImg.url : null;
   // A header img found only by src*=logo does not confirm the brand name, so the note stays.
-  const logoNote = logoSvg || logoSource === "img-alt" || !brand ? null : `none matched brand "${brand}" (pass --name to set it)${logoUrl ? `; using the header image ${logoUrl}` : ""}`;
+  // The hint to pass --name only makes sense when the brand was guessed from the hostname.
+  const nameHint = o.name ? "from --name; check the header for the logo" : "pass --name to set it";
+  const logoNote = logoSvg || logoSource === "img-alt" || !brand ? null : `none matched brand "${brand}" (${nameHint})${logoUrl ? `; using the header image ${logoUrl}` : ""}`;
   if (logoSvg) writeFileSync(join(o.out, "logo.svg"), logoSvg);
   let logoFile = logoSvg ? "logo.svg" : null;
   if (logoUrl && !o.noNetwork && !o.html) {

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { parseSignalStats, judge } from "./stills-check-core.mjs";
+import { parseSignalStats, judge, isAllowed } from "./stills-check-core.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CLI = join(here, "stills-check.mjs");
@@ -45,6 +45,14 @@ test("judge flags a blank, passes a normal still, and allows a named deliberate 
   assert.equal(byName["beat1-in.png"], "BLANK");
   assert.equal(byName["beat1-hold.png"], "ok");
   assert.equal(byName["beat1-out.png"], "allowed");
+});
+
+test("isAllowed takes the still name with or without .png, and a bare glob too", () => {
+  assert.equal(isAllowed("beat1-out.png", ["beat1-out"]), true);
+  assert.equal(isAllowed("beat1-out.png", ["beat1-out.png"]), true);
+  assert.equal(isAllowed("beat3-in.png", ["beat3-*"]), true);
+  assert.equal(isAllowed("beat1-out.png", ["beat1"]), false, "a bare name is the whole still name, not a prefix");
+  assert.equal(isAllowed("beat1-outro.png", ["beat1-out"]), false);
 });
 
 function makeStillsDir() {

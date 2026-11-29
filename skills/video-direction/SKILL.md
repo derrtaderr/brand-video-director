@@ -341,7 +341,8 @@ thinking it hung. Renders longer than ~60s should surface progress.
    4. **Blank-still gate**:
       `node <plugin>/skills/video-direction/scripts/stills-check.mjs video-work/<slug>/stills`.
       A still that reads BLANK is a beat that rendered nothing; fix the composition and
-      re-render. A deliberate black hold is named with `--allow`.
+      re-render. A deliberate black hold is named with `--allow` (the still name with or
+      without `.png`, or a glob such as `beat3-*`).
    5. **Pixel motion gate** on the rendered file:
       `node <plugin>/skills/video-direction/scripts/motion-pixels.mjs video-work/<slug>/renders/<file>.mp4 --piece video-work/<slug> --brand motion-brand.md`.
       The motion critic counted the animation the composition declares; this measures
