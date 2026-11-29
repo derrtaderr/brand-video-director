@@ -1,6 +1,7 @@
-# skills/video-direction/kit/boundary-check/build.py
-# Builds one shot of the boundary-check scene type headlessly and saves it as a .blend.
-#   blender -b --factory-startup --python-expr "" -P build.py -- <spec.json> <out.blend>
+# skills/video-direction/kit/past-scenes/boundary-check/build.py
+# A past scene (an earlier piece's idea, kept as a code example; run.mjs refuses it for a new piece).
+# Builds one shot of the boundary-check scene headlessly and saves it as a .blend.
+#   blender -b --factory-startup --python-expr "import sys; sys.path.insert(0, '<kit>')" -P build.py -- <spec.json> <out.blend>
 #           --shot mechanism|payoff --frames-dir <dir> [--frames N] [--samples N]
 #
 # For security, identity, API-gateway and fraud companies: requests travel toward a gate, each
@@ -23,7 +24,7 @@ import json
 import random
 from math import hypot
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # the kit; run.mjs also puts it on the path
 import bpy  # noqa: E402
 import common as K  # noqa: E402
 
@@ -53,8 +54,8 @@ IN0, IN1 = 0.25, 0.2               # where a request appears / leaves the lane, 
 SINK_Z = -0.3
 
 # Frames after a request leaves the source. timing.json is the one source of the defaults:
-# runner-core.mjs derives GATE_TIMING (validation) from the same file. A shot's hold_frames
-# overrides the hold (timing.py with_hold, mirrored by applyHold in runner-core.mjs); main()
+# checks.mjs derives GATE_TIMING (validation) from the same file. A shot's hold_frames
+# overrides the hold (timing.py with_hold, mirrored by applyHold in checks.mjs); main()
 # applies the spec's before any shot is built.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import timing as GT  # noqa: E402
@@ -63,7 +64,7 @@ TIMING = GT.with_hold(GT.load_defaults(), {})
 
 
 def clear_after(t, ok):
-    """Frames the next request on a lane must wait (GATE_TIMING clear in runner-core.mjs)."""
+    """Frames the next request on a lane must wait (GATE_TIMING clear in checks.mjs)."""
     return t["scan"] + t["depart"] if ok else t["scan"] + t["hold"] + t["sink"]
 
 

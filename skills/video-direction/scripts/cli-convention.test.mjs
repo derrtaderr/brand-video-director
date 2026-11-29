@@ -88,9 +88,10 @@ test("MOTION FLOOR: an animation map that crashes is not measured, exit 2", () =
 
 test("KIT: no Blender is not measured, exit 2", () => {
   const out = mkdtempSync(join(tmpdir(), "kit-nm-"));
-  const r = node(join(KIT, "run.mjs"), ["stream-from-log", join(KIT, "stream-from-log", "example.json"), "--out", out, "--blender", "/nonexistent/blender"]);
+  const scene = join(KIT, "fixtures", "test-scene");
+  const r = node(join(KIT, "run.mjs"), [scene, join(scene, "example.json"), "--out", out, "--blender", "/nonexistent/blender"]);
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(first(r), /^KIT stream-from-log: not measured/);
+  assert.match(first(r), /^KIT .*test-scene: not measured/);
 });
 
 test("BRAND-FROM-SCRAPE: no tokens and no capture to sample is not measured, exit 2", () => {

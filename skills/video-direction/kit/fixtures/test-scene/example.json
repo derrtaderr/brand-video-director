@@ -1,0 +1,6 @@
+{
+  "name": "test-scene",
+  "palette": { "canvas": "#f4f3ef", "subject": "#3a6ea5" },
+  "shots": { "hold": { "frames": 24 } },
+  "checkpoints": { "hold": [12, 24] }
+}

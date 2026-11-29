@@ -1,5 +1,5 @@
 {
-  "$comment": "boundary-check: requests travel up lanes toward a gate, each is scanned, good ones pass in the accent colour to the destination platform, bad ones halt at the gate, turn the blocked colour and sink away. Validated by kit/runner-core.mjs (the JSON-schema subset) plus the cross-field rules in crossChecks['boundary-check'], whose timing mirrors TIMING in build.py.",
+  "$comment": "boundary-check: requests travel up lanes toward a gate, each is scanned, good ones pass in the accent colour to the destination platform, bad ones halt at the gate, turn the blocked colour and sink away. Validated by kit/runner-core.mjs (the JSON-schema subset) plus the cross-field rules in checks.mjs['boundary-check'], whose timing mirrors TIMING in build.py.",
   "type": "object",
   "required": [
     "palette",

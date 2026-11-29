@@ -1,5 +1,5 @@
 {
-  "$comment": "stream-from-log: a production stack feeds a transaction log that streams copies onto a destination platform. Validated by kit/runner-core.mjs (a JSON-schema subset: type, required, properties, items, minimum, maximum, minItems, maxItems, pattern, additionalProperties false) plus the cross-field rules in crossChecks.",
+  "$comment": "stream-from-log: a production stack feeds a transaction log that streams copies onto a destination platform. Validated by kit/runner-core.mjs (a JSON-schema subset: type, required, properties, items, minimum, maximum, minItems, maxItems, pattern, additionalProperties false) plus the cross-field rules in checks.mjs.",
   "type": "object",
   "required": [
     "palette",

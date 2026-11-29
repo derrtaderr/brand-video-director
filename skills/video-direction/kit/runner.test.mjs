@@ -5,108 +5,159 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { validateSpec, shotCommands, stillFrames, parseArgs, KIT_TYPES } from "./runner-core.mjs";
+import { validateSpec, shotCommands, stillFrames, parseArgs, PAST_SCENES, loadScene, sceneProblem, pathExpr } from "./runner-core.mjs";
+import { runKit } from "./run.mjs";
 
 const KIT = dirname(fileURLToPath(import.meta.url));
-const EXAMPLE = join(KIT, "stream-from-log", "example.json");
+// A past scene: refused for a new piece, kept working here as a code example of the craft.
+const SCENE_DIR = join(KIT, "past-scenes", "stream-from-log");
+const scene = await loadScene(SCENE_DIR);
+const EXAMPLE = join(SCENE_DIR, "example.json");
+// The test fixture: the smallest scene, the shape of a per-piece <piece>/3d/scene/.
+const FIXTURE = join(KIT, "fixtures", "test-scene");
 const example = () => JSON.parse(readFileSync(EXAMPLE, "utf8"));
 const BLENDER = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
 const BLENDER_OK = existsSync(BLENDER) && spawnSync("ffmpeg", ["-version"]).status === 0;
 
 test("the example spec validates clean", () => {
-  assert.deepEqual(validateSpec("stream-from-log", example()), []);
+  assert.deepEqual(validateSpec(scene, example()), []);
 });
 
-test("stream-from-log is a known kit type", () => {
-  assert.ok(KIT_TYPES.includes("stream-from-log"));
+test("stream-from-log is a past scene", () => {
+  assert.ok(PAST_SCENES.includes(SCENE_DIR));
 });
 
-test("an unknown type is an error", () => {
-  const errs = validateSpec("no-such-type", example());
+test("validateSpec without a loaded scene is an error", () => {
+  const errs = validateSpec(undefined, example());
   assert.equal(errs.length, 1);
-  assert.match(errs[0], /unknown kit type "no-such-type"/);
+  assert.match(errs[0], /loaded scene/);
+});
+
+test("a past scene is refused for a new piece; a fresh scene folder is accepted", () => {
+  for (const dir of PAST_SCENES) assert.match(sceneProblem(dir), /earlier piece's scene/, dir);
+  assert.match(sceneProblem(SCENE_DIR), /<piece>\/3d\/scene\/build\.py/);
+  assert.equal(sceneProblem(SCENE_DIR, { allowPast: true }), null);
+  assert.equal(sceneProblem(FIXTURE), null);
+  assert.match(sceneProblem(join(KIT, "no-such-scene")), /does not exist/);
+  assert.match(sceneProblem(KIT), /needs build\.py and spec\.schema\.json/);
+});
+
+test("a copy of a past scene in a new folder is refused the same way", async () => {
+  const { cpSync } = await import("node:fs");
+  const dir = join(mkdtempSync(join(tmpdir(), "kit-copy-")), "3d", "scene");
+  cpSync(SCENE_DIR, dir, { recursive: true });
+  assert.match(sceneProblem(dir), /copy of past-scenes\/stream-from-log.*earlier piece's scene/);
+});
+
+test("run.mjs refuses a past scene with exit 1 and says to design this piece's scene", () => {
+  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), SCENE_DIR, EXAMPLE, "--out", join(mkdtempSync(join(tmpdir(), "kit-past-")), "o"), "--blender", "/no/blender"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /: FAIL/);
+  assert.match(r.stdout, /earlier piece's scene/);
+  assert.match(r.stdout, /<piece>\/3d\/scene\/build\.py/);
+});
+
+test("the runner contract: shots need integer frames, checkpoints name real shots", async () => {
+  const fx = await loadScene(FIXTURE);
+  const ok = JSON.parse(readFileSync(join(FIXTURE, "example.json"), "utf8"));
+  assert.deepEqual(validateSpec(fx, ok), []);
+  assert.ok(validateSpec(fx, { ...ok, checkpoints: { hold: [99] } }).some((e) => /checkpoints\.hold: frame 99 is past the shot's 24 frames/.test(e)));
+  assert.ok(validateSpec(fx, { ...ok, checkpoints: { teaser: [1] } }).some((e) => /checkpoints\.teaser: no such shot/.test(e)));
+  assert.ok(validateSpec(fx, { ...ok, shots: { hold: {} } }).some((e) => /shots\.hold\.frames: required/.test(e)));
+  assert.ok(validateSpec(fx, { ...ok, shots: {} }).some((e) => /^shots: required/.test(e)));
+});
+
+test("a scene's optional checks.mjs supplies its cross-field rules", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kit-checks-"));
+  for (const f of ["build.py", "spec.schema.json"]) writeFileSync(join(dir, f), readFileSync(join(FIXTURE, f)));
+  writeFileSync(join(dir, "checks.mjs"), "export function crossCheck(spec) { return spec.shots.hold.frames > 12 ? ['shots.hold.frames: too long for this scene'] : []; }\n");
+  const sc = await loadScene(dir);
+  const ok = JSON.parse(readFileSync(join(FIXTURE, "example.json"), "utf8"));
+  assert.deepEqual(validateSpec(sc, ok), ["shots.hold.frames: too long for this scene"]);
+  assert.deepEqual(validateSpec(await loadScene(FIXTURE), ok), [], "no checks.mjs, no extra rules");
 });
 
 test("a commit past the shot's frames is an error", () => {
   const s = example();
   s.shots.mechanism.commits = [100, 300];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /mechanism\.commits.*300.*past.*282/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /mechanism\.commits.*300.*past.*282/.test(e)));
 });
 
 test("a payoff commit past its frames is an error", () => {
   const s = example();
   s.shots.payoff.commits = [1, 140];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /payoff\.commits.*140/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /payoff\.commits.*140/.test(e)));
 });
 
 test("a missing required key is named", () => {
   const s = example();
   delete s.palette.coral;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /palette\.coral.*required/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /palette\.coral.*required/.test(e)));
   const t = example();
   delete t.shots.mechanism;
-  assert.ok(validateSpec("stream-from-log", t).some((e) => /shots\.mechanism.*required/.test(e)));
+  assert.ok(validateSpec(scene, t).some((e) => /shots\.mechanism.*required/.test(e)));
 });
 
 test("a bad hex colour is an error", () => {
   const s = example();
   s.palette.accent = "sage";
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /palette\.accent.*hex/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /palette\.accent.*hex/.test(e)));
   s.palette.accent = "#8ed1b";
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /palette\.accent/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /palette\.accent/.test(e)));
 });
 
 test("numbers out of range are errors", () => {
   const s = example();
   s.shots.payoff.lanes = 9;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /shots\.payoff\.lanes/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /shots\.payoff\.lanes/.test(e)));
   const t = example();
   t.shots.mechanism.frames = -5;
-  assert.ok(validateSpec("stream-from-log", t).some((e) => /shots\.mechanism\.frames/.test(e)));
+  assert.ok(validateSpec(scene, t).some((e) => /shots\.mechanism\.frames/.test(e)));
   const u = example();
   u.shots.mechanism.frames = "282";
-  assert.ok(validateSpec("stream-from-log", u).some((e) => /shots\.mechanism\.frames.*number/.test(e)));
+  assert.ok(validateSpec(scene, u).some((e) => /shots\.mechanism\.frames.*number/.test(e)));
 });
 
 test("scan and log timing must sit inside the shot, commits after the log starts", () => {
   const s = example();
   s.shots.mechanism.logStart = 120;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /commit 100.*before logStart 120/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /commit 100.*before logStart 120/.test(e)));
   const t = example();
   t.shots.mechanism.scanUntil = 400;
-  assert.ok(validateSpec("stream-from-log", t).some((e) => /scanUntil/.test(e)));
+  assert.ok(validateSpec(scene, t).some((e) => /scanUntil/.test(e)));
 });
 
 test("commits must be ascending", () => {
   const s = example();
   s.shots.mechanism.commits = [128, 100];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /ascending/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /ascending/.test(e)));
 });
 
 test("checkpoints past a shot's frames are errors, and checkpoints name real shots", () => {
   const s = example();
   s.checkpoints.mechanism = [16, 400];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /checkpoints\.mechanism.*400/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /checkpoints\.mechanism.*400/.test(e)));
   const t = example();
   t.checkpoints.teaser = [1];
-  assert.ok(validateSpec("stream-from-log", t).some((e) => /checkpoints\.teaser.*no such shot/.test(e)));
+  assert.ok(validateSpec(scene, t).some((e) => /checkpoints\.teaser.*no such shot/.test(e)));
 });
 
 test("more copies than platform slots is an error", () => {
   const s = example();
   s.shots.payoff.commits = Array.from({ length: 30 }, (_, i) => 1 + i * 4);
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /slots/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /slots/.test(e)));
 });
 
 test("labels must be strings", () => {
   const s = example();
   s.labels.source = 3;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /labels\.source.*string/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /labels\.source.*string/.test(e)));
 });
 
 test("shotCommands builds the blender build, render, encode chain", () => {
-  const cmds = shotCommands({ type: "stream-from-log", specPath: "/s/spec.json", shot: "mechanism", out: "/o", blender: "/b/blender", kitDir: "/k", frames: 30, samples: 8 });
-  assert.deepEqual(cmds.build.args.slice(0, 8), ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", "", "-P", "/k/stream-from-log/build.py"]);
+  const cmds = shotCommands({ sceneDir: "/p/3d/scene", specPath: "/s/spec.json", shot: "mechanism", out: "/o", blender: "/b/blender", kitDir: "/k", frames: 30, samples: 8 });
+  assert.deepEqual(cmds.build.args.slice(0, 8), ["-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", 'import sys; sys.path.insert(0, "/k")', "-P", "/p/3d/scene/build.py"]);
+  assert.equal(pathExpr("/k"), cmds.build.args[5]);
   assert.deepEqual(cmds.build.args.slice(8), ["--", "/s/spec.json", "/o/mechanism.blend", "--shot", "mechanism", "--frames-dir", "/o/mechanism-frames", "--frames", "30", "--samples", "8"]);
   assert.equal(cmds.build.cmd, "/b/blender");
   assert.deepEqual(cmds.render.args, ["-b", "--factory-startup", "/o/mechanism.blend", "-a"]);
@@ -117,7 +168,7 @@ test("shotCommands builds the blender build, render, encode chain", () => {
 });
 
 test("shotCommands omits overrides it was not given", () => {
-  const cmds = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out: "o", blender: "b", kitDir: "k" });
+  const cmds = shotCommands({ sceneDir: "sc", specPath: "s.json", shot: "payoff", out: "o", blender: "b", kitDir: "k" });
   assert.ok(!cmds.build.args.includes("--frames"));
   assert.ok(!cmds.build.args.includes("--samples"));
 });
@@ -129,12 +180,13 @@ test("stillFrames keeps checkpoints inside the rendered range and falls back to 
   assert.deepEqual(stillFrames(undefined, 40), [40]);
 });
 
-test("parseArgs reads type, spec and the overrides", () => {
-  const a = parseArgs(["stream-from-log", "x.json", "--out", "/tmp/o", "--frames", "30", "--samples", "8", "--blender", "/bb", "--shot", "payoff"]);
-  assert.deepEqual(a, { type: "stream-from-log", spec: "x.json", out: "/tmp/o", frames: 30, samples: 8, blender: "/bb", shot: "payoff" });
-  assert.equal(parseArgs(["stream-from-log", "x.json", "--out", "o", "--piece", "video-work/p"]).piece, "video-work/p");
-  assert.throws(() => parseArgs(["stream-from-log", "x.json"]), /--out/);
-  assert.throws(() => parseArgs(["stream-from-log", "x.json", "--out", "o", "--frames", "zero"]), /--frames/);
+test("parseArgs reads the scene folder, spec and the overrides", () => {
+  const a = parseArgs(["p/3d/scene", "x.json", "--out", "/tmp/o", "--frames", "30", "--samples", "8", "--blender", "/bb", "--shot", "payoff"]);
+  assert.deepEqual(a, { scene: "p/3d/scene", spec: "x.json", out: "/tmp/o", frames: 30, samples: 8, blender: "/bb", shot: "payoff" });
+  assert.equal(parseArgs(["p/3d/scene", "x.json", "--out", "o", "--piece", "video-work/p"]).piece, "video-work/p");
+  assert.throws(() => parseArgs(["p/3d/scene", "x.json"]), /--out/);
+  assert.throws(() => parseArgs(["p/3d/scene"]), /<scene-dir>/);
+  assert.throws(() => parseArgs(["p/3d/scene", "x.json", "--out", "o", "--frames", "zero"]), /--frames/);
 });
 
 
@@ -159,32 +211,32 @@ test("emission policy: steady surfaces cap at 1.0, momentary flashes may peak at
 test("mechanism commits closer than the copy clear time are an error", () => {
   const s = example();
   s.shots.mechanism.commits = [100, 105, 156];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /mechanism\.commits.*100 and 105.*10 frames/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /mechanism\.commits.*100 and 105.*10 frames/.test(e)));
 });
 
 test("payoff commits on the same lane closer than the clear time are an error; other lanes may be close", () => {
   const s = example();
   s.shots.payoff.lanes = 1;
   s.shots.payoff.commits = [1, 5, 40];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /payoff\.commits.*1 and 5.*lane 0/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /payoff\.commits.*1 and 5.*lane 0/.test(e)));
   const t = example();
   t.shots.payoff.commits = [1, 3, 5, 40];
-  assert.deepEqual(validateSpec("stream-from-log", t), []);
+  assert.deepEqual(validateSpec(scene, t), []);
 });
 
 test("a mechanism copy that lands after the shot ends is an error", () => {
   const s = example();
   s.shots.mechanism.commits = [100, 128, 156, 186, 240];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /commit 240 lands at frame 292.*282/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /commit 240 lands at frame 292.*282/.test(e)));
 });
 
 test("a payoff copy must appear within the shot (an ongoing stream may still be in flight at the end)", () => {
   const s = example();
   s.shots.payoff.commits = [1, 11, 21, 35, 45, 55, 69, 79, 89, 130];
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /payoff\.commits.*commit 130 appears at frame 139.*135/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /payoff\.commits.*commit 130 appears at frame 139.*135/.test(e)));
   const t = example();
   t.shots.payoff.commits = [1, 11, 21, 35, 45, 55, 69, 79, 89, 115];
-  assert.deepEqual(validateSpec("stream-from-log", t), [], "commit 115 lands at 162, after the end, and is accepted");
+  assert.deepEqual(validateSpec(scene, t), [], "commit 115 lands at 162, after the end, and is accepted");
 });
 
 test("the example keeps the approved beat7v2 payoff timing, last copies still in flight", () => {
@@ -194,56 +246,82 @@ test("the example keeps the approved beat7v2 payoff timing, last copies still in
 test("scanUntil after logStart is an error", () => {
   const s = example();
   s.shots.mechanism.scanUntil = 50;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /scanUntil 50 is after logStart 36/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /scanUntil 50 is after logStart 36/.test(e)));
 });
 
 test("scanUntil under 9 is an error, not a silent skip", () => {
   const s = example();
   s.shots.mechanism.scanUntil = 5;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /shots\.mechanism\.scanUntil.*minimum 9/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /shots\.mechanism\.scanUntil.*minimum 9/.test(e)));
 });
 
 test("unknown keys are errors, so typos are not silently dropped", () => {
   const s = example();
   s.palette.acent = "#8ed1b1";
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /palette\.acent: unknown key/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /palette\.acent: unknown key/.test(e)));
   const t = example();
   t.shots.mechanism.logstart = 36;
-  assert.ok(validateSpec("stream-from-log", t).some((e) => /shots\.mechanism\.logstart: unknown key/.test(e)));
+  assert.ok(validateSpec(scene, t).some((e) => /shots\.mechanism\.logstart: unknown key/.test(e)));
   const u = example();
   u.checkpoint = {};
-  assert.ok(validateSpec("stream-from-log", u).some((e) => /checkpoint: unknown key/.test(e)));
+  assert.ok(validateSpec(scene, u).some((e) => /checkpoint: unknown key/.test(e)));
 });
 
 test("payoff lanes are capped at 3 (the payoff camera frames three)", () => {
   const s = example();
   s.shots.payoff.lanes = 4;
-  assert.ok(validateSpec("stream-from-log", s).some((e) => /shots\.payoff\.lanes.*maximum 3/.test(e)));
+  assert.ok(validateSpec(scene, s).some((e) => /shots\.payoff\.lanes.*maximum 3/.test(e)));
 });
 
 test("run.mjs refuses an invalid spec before touching Blender", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kit-bad-"));
+  const bad = JSON.parse(readFileSync(join(FIXTURE, "example.json"), "utf8"));
+  bad.checkpoints.hold = [12, 300];
+  const p = join(dir, "bad.json");
+  writeFileSync(p, JSON.stringify(bad));
+  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), FIXTURE, p, "--out", join(dir, "o"), "--blender", "/no/blender"], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /KIT .*test-scene: FAIL/);
+  assert.match(r.stdout, /frame 300 is past/);
+});
+
+test("the past scene's own rules still run (in-process, for the kit's tests)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kit-bad-"));
   const bad = example();
   bad.shots.mechanism.commits = [100, 300];
   const p = join(dir, "bad.json");
   writeFileSync(p, JSON.stringify(bad));
-  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), "stream-from-log", p, "--out", join(dir, "o"), "--blender", "/no/blender"], { encoding: "utf8" });
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /KIT stream-from-log: FAIL/);
-  assert.match(r.stdout, /commit 300 is past/);
+  const r = await runKit({ scene: SCENE_DIR, spec: p, out: join(dir, "o"), blender: "/no/blender", allowPast: true });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => /commit 300 is past/.test(e)), r.errors.join("\n"));
 });
 
 test("run.mjs reports usage errors with exit 2", () => {
-  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), "stream-from-log", EXAMPLE], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), FIXTURE, join(FIXTURE, "example.json")], { encoding: "utf8" });
   assert.equal(r.status, 2);
   assert.match(r.stdout, /KIT usage: FAIL/);
 });
 
-test("run.mjs renders the example headlessly: 30-frame mechanism.mp4 with non-blank stills", { timeout: 900000 }, (t) => {
+test("run.mjs renders a scene folder outside the kit: the craft helpers import, stills are non-blank", { timeout: 300000 }, async (t) => {
+  if (!BLENDER_OK) return t.skip("Blender or ffmpeg is not available on this machine");
+  const { cpSync } = await import("node:fs");
+  const piece = mkdtempSync(join(tmpdir(), "kit-piece-"));
+  const sceneDir = join(piece, "3d", "scene");
+  cpSync(FIXTURE, sceneDir, { recursive: true });
+  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), sceneDir, join(sceneDir, "example.json"), "--out", join(piece, "3d", "out"), "--frames", "12", "--samples", "4", "--blender", BLENDER], { encoding: "utf8" });
+  assert.equal(r.status, 0, `run.mjs failed:\n${r.stdout}\n${r.stderr}`);
+  assert.match(r.stdout, /KIT .*3d\/scene: PASS/);
+  const stills = join(piece, "3d", "out", "hold-stills");
+  assert.deepEqual(readdirSync(stills).filter((f) => f.endsWith(".png")), ["hold-f0012.png"]);
+  const check = spawnSync(process.execPath, [join(KIT, "..", "scripts", "stills-check.mjs"), stills], { encoding: "utf8" });
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+});
+
+test("the past stream-from-log scene renders headlessly: 30-frame mechanism.mp4 with non-blank stills", { timeout: 900000 }, async (t) => {
   if (!BLENDER_OK) return t.skip("Blender or ffmpeg is not available on this machine");
   const out = mkdtempSync(join(tmpdir(), "kit-"));
-  const r = spawnSync(process.execPath, [join(KIT, "run.mjs"), "stream-from-log", EXAMPLE, "--out", out, "--frames", "30", "--samples", "8", "--blender", BLENDER], { encoding: "utf8" });
-  assert.equal(r.status, 0, `run.mjs failed:\n${r.stdout}\n${r.stderr}`);
+  const r = await runKit({ scene: SCENE_DIR, spec: EXAMPLE, out, frames: 30, samples: 8, blender: BLENDER, allowPast: true });
+  assert.ok(r.ok, (r.errors || []).join("\n"));
   const mp4 = join(out, "mechanism.mp4");
   assert.ok(existsSync(mp4));
   const n = spawnSync("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v", "-show_entries", "stream=nb_read_frames,width,height,pix_fmt", "-of", "csv=p=0", mp4], { encoding: "utf8" }).stdout.trim();
@@ -253,7 +331,6 @@ test("run.mjs renders the example headlessly: 30-frame mechanism.mp4 with non-bl
   const check = spawnSync(process.execPath, [join(KIT, "..", "scripts", "stills-check.mjs"), stills], { encoding: "utf8" });
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.ok(existsSync(join(out, "payoff.mp4")));
-  assert.match(r.stdout, /KIT stream-from-log: PASS/);
   // The emission policy as written into the scene: flashes peak above 1.0, steady surfaces do not.
   const probe = `import bpy
 def peak(m):
@@ -289,10 +366,11 @@ test("run.mjs runs from a path with a space in it (the main guard is path-safe)"
   assert.match(r.stdout.split("\n")[0], /^KIT usage: FAIL/);
 });
 
-test("floor_falloff and top_fade validate as numbers in 0..1 on every kit type", () => {
-  for (const type of KIT_TYPES) {
-    const s = JSON.parse(readFileSync(join(KIT, type, "example.json"), "utf8"));
-    assert.deepEqual(validateSpec(type, { ...s, floor_falloff: 0, top_fade: 0.35 }), [], type);
+test("floor_falloff and top_fade validate as numbers in 0..1 on every past scene and the fixture", async () => {
+  for (const dir of [...PAST_SCENES, FIXTURE]) {
+    const type = await loadScene(dir);
+    const s = JSON.parse(readFileSync(join(dir, "example.json"), "utf8"));
+    assert.deepEqual(validateSpec(type, { ...s, floor_falloff: 0, top_fade: 0.35 }), [], dir);
     assert.ok(validateSpec(type, { ...s, floor_falloff: 1.5 }).some((e) => /floor_falloff: 1.5 is above the maximum 1/.test(e)), type);
     assert.ok(validateSpec(type, { ...s, top_fade: -0.1 }).some((e) => /top_fade: -0.1 is below the minimum 0/.test(e)), type);
     assert.ok(validateSpec(type, { ...s, top_fade: "yes" }).some((e) => /top_fade: must be a number/.test(e)), type);
@@ -300,9 +378,9 @@ test("floor_falloff and top_fade validate as numbers in 0..1 on every kit type",
 });
 
 test("shotCommands: top_fade overlays a canvas-colour gradient at the top during encode; none without it", () => {
-  const plain = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k" });
+  const plain = shotCommands({ sceneDir: "sc", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k" });
   assert.ok(!plain.encode.args.includes("-filter_complex"));
-  const c = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k", topFade: 0.25, canvas: "#fbfbfc" });
+  const c = shotCommands({ sceneDir: "sc", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k", topFade: 0.25, canvas: "#fbfbfc" });
   const fc = c.encode.args[c.encode.args.indexOf("-filter_complex") + 1];
   assert.match(fc, /r=251:g=251:b=252/);
   assert.match(fc, /270/, "a quarter of 1080 rows");
@@ -315,7 +393,7 @@ test("top_fade encode: the top row is the canvas, the bottom untouched", { skip:
   const frames = join(out, "payoff-frames");
   mkdirSync(frames);
   for (const n of [1, 2]) spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xff0000:s=1920x1080", "-frames:v", "1", join(frames, `f_000${n}.png`)]);
-  const c = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out, blender: "b", kitDir: "k", topFade: 0.3, canvas: "#204060" });
+  const c = shotCommands({ sceneDir: "sc", specPath: "s.json", shot: "payoff", out, blender: "b", kitDir: "k", topFade: 0.3, canvas: "#204060" });
   const r = spawnSync(c.encode.cmd, c.encode.args, { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const px = (y) => {
@@ -336,11 +414,11 @@ b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 print("FLOOR", round(b.inputs["Emission Strength"].default_value, 3), round(max(b.inputs["Base Color"].default_value[:3]), 3), [round(x, 3) for x in b.inputs["Emission Color"].default_value[:3]])`;
   const runOne = (extra) => {
     const out = mkdtempSync(join(tmpdir(), "kit-floor-"));
-    const s = { ...JSON.parse(readFileSync(join(KIT, "stream-from-log", "example.json"), "utf8")), ...extra };
+    const s = { ...JSON.parse(readFileSync(EXAMPLE, "utf8")), ...extra };
     delete s.palette.floor; // the flat floor then takes the canvas colour
     const spec = join(out, "spec.json");
     writeFileSync(spec, JSON.stringify(s));
-    const c = shotCommands({ type: "stream-from-log", specPath: spec, shot: "mechanism", out, blender: BLENDER, frames: 1, samples: 1 });
+    const c = shotCommands({ sceneDir: SCENE_DIR, specPath: spec, shot: "mechanism", out, blender: BLENDER, frames: 1, samples: 1 });
     const b = spawnSync(c.build.cmd, c.build.args, { encoding: "utf8" });
     assert.equal(b.status, 0, b.stdout + b.stderr);
     const pk = spawnSync(BLENDER, ["-b", "--factory-startup", c.blend, "--python-expr", probe], { encoding: "utf8" });

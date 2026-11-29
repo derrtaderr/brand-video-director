@@ -1,0 +1,5 @@
+{
+  "$comment": "boundary-check request timing, in frames after a request leaves its source. The one source for build.py (motion) and checks.mjs GATE_TIMING (validation). A pass: grow, approach the gate, scan, slide past it, hop up and down onto the platform. A stop: grow, approach, scan, hold in the gate, sink. slide + 2*hop must equal hold + sink, so both outcomes take the same time. depart: frames a pass needs to clear the gate opening before the next request may arrive. These are defaults: a shot's hold_frames in the spec replaces hold, and slide becomes hold + sink - 2*hop (timing.py, applyHold in runner-core.mjs).",
+  "mechanism": { "grow": 6, "approach": 34, "scan": 12, "slide": 22, "hop": 8, "hold": 26, "sink": 12, "depart": 8, "hop_z": 0.8, "flash_fall": 12 },
+  "payoff": { "grow": 5, "approach": 26, "scan": 8, "slide": 18, "hop": 6, "hold": 20, "sink": 10, "depart": 6, "hop_z": 0.85, "flash_fall": 6 }
+}
