@@ -85,8 +85,13 @@ about 30 the pillar starts to cover the stop. Reframe by moving the camera targe
 camera's angle to the gate.
 
 Timing lives in one file, `boundary-check/timing.json`: `build.py` moves requests by it and
-`runner-core.mjs` derives `GATE_TIMING` from it, so the two cannot drift. Rules `validateSpec`
-enforces:
+`runner-core.mjs` derives `GATE_TIMING` from it, so the two cannot drift. A shot may set
+`hold_frames` (integer, 1 to 120; default mechanism 26, payoff 20): how long a stop sits in the
+gate in the blocked colour. A pass and a stop take the same frames, so the pass's slide absorbs
+the change (slide = hold + sink - 2 hop, at least 8 frames, so the mechanism holds at least 12
+and the payoff at least 10). `boundary-check/timing.py` applies it for `build.py` and
+`applyHold` the same rule for validation, and every rule below uses the spec's hold. Rules
+`validateSpec` enforces:
 - In the mechanism every outcome completes inside the shot: a pass lands, and a stop holds and
   sinks, 90 frames after `t`. A payoff request only has to appear (`t` + 5) and may be in flight
   at the end, as in stream-from-log.

@@ -123,6 +123,12 @@
                 "$ref": "#request"
               },
               "description": "one lane, one gate; each request is {t: the frame it leaves the source, ok: passes or is stopped}. Needs at least one of each."
+            },
+            "hold_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "optional: frames a stopped request sits in the gate in the blocked colour before it sinks (default from timing.json: mechanism 26, payoff 20). A pass takes the same total time, so its slide to the platform absorbs the change; the slide must stay at least 8 frames."
             }
           },
           "additionalProperties": false
@@ -153,6 +159,12 @@
                 "$ref": "#payoffRequest"
               },
               "description": "optional; assigned to lanes round-robin. Default: a generated stream already flowing at frame 1, about one in four stopped."
+            },
+            "hold_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "optional: frames a stopped request sits in the gate in the blocked colour before it sinks (default from timing.json: mechanism 26, payoff 20). A pass takes the same total time, so its slide to the platform absorbs the change; the slide must stay at least 8 frames."
             }
           },
           "additionalProperties": false

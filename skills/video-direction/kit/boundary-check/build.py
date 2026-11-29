@@ -52,12 +52,14 @@ REQ_Z = LANE_Z + REQ / 2
 IN0, IN1 = 0.25, 0.2               # where a request appears / leaves the lane, from its ends
 SINK_Z = -0.3
 
-# Frames after a request leaves the source. timing.json is the one source: runner-core.mjs derives
-# GATE_TIMING (validation) from the same file.
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "timing.json")) as _fh:
-    TIMING = {k: v for k, v in json.load(_fh).items() if not k.startswith("$")}
-for _name, _t in TIMING.items():
-    assert _t["slide"] + 2 * _t["hop"] == _t["hold"] + _t["sink"], f"{_name}: a pass and a stop must take the same time"
+# Frames after a request leaves the source. timing.json is the one source of the defaults:
+# runner-core.mjs derives GATE_TIMING (validation) from the same file. A shot's hold_frames
+# overrides the hold (timing.py with_hold, mirrored by applyHold in runner-core.mjs); main()
+# applies the spec's before any shot is built.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timing as GT  # noqa: E402
+
+TIMING = GT.with_hold(GT.load_defaults(), {})
 
 
 def clear_after(t, ok):
@@ -332,9 +334,11 @@ def build_payoff(spec, pal, frames):
 
 
 def main():
+    global TIMING
     spec_path, blend_path, opt = K.parse_args(sys.argv)
     with open(spec_path) as fh:
         spec = json.load(fh)
+    TIMING = GT.with_hold(GT.load_defaults(), spec)
     shot = opt["shot"]
     if shot not in ("mechanism", "payoff"):
         raise SystemExit(f"boundary-check has no shot named {shot!r}")

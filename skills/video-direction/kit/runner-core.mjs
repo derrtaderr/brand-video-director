@@ -104,7 +104,33 @@ export function gateTiming(raw) {
   out.payoff.deadline = "appear";
   return out;
 }
-export const GATE_TIMING = gateTiming(JSON.parse(readFileSync(join(KIT_DIR, "boundary-check", "timing.json"), "utf8")));
+const RAW_GATE = JSON.parse(readFileSync(join(KIT_DIR, "boundary-check", "timing.json"), "utf8"));
+export const GATE_TIMING = gateTiming(RAW_GATE);
+
+// A shot's optional hold_frames sets how long a stop sits in the gate. A pass and a stop take
+// the same frames, so the pass's slide absorbs the change: slide = hold + sink - 2*hop. The same
+// rule as with_hold() in boundary-check/timing.py, which build.py moves the requests by.
+export const MIN_SLIDE = 8;
+export function applyHold(raw, spec) {
+  const out = {};
+  for (const [shot, t] of Object.entries(raw)) {
+    if (shot.startsWith("$")) continue;
+    const hold = spec?.shots?.[shot]?.hold_frames;
+    out[shot] = hold === undefined ? { ...t } : { ...t, hold, slide: hold + t.sink - 2 * t.hop };
+  }
+  return out;
+}
+
+function holdErrors(spec) {
+  const errors = [];
+  for (const [shot, t] of Object.entries(RAW_GATE)) {
+    const hold = spec.shots[shot]?.hold_frames;
+    if (shot.startsWith("$") || hold === undefined) continue;
+    const slide = hold + t.sink - 2 * t.hop;
+    if (slide < MIN_SLIDE) errors.push(`shots.${shot}.hold_frames: ${hold} is too short; a pass would slide to the platform in ${slide} frames (at least ${MIN_SLIDE}), so hold at least ${MIN_SLIDE + 2 * t.hop - t.sink}`);
+  }
+  return errors;
+}
 
 function checkpointErrors(spec) {
   const errors = [];
@@ -168,11 +194,13 @@ const crossChecks = {
   },
 
   "boundary-check"(spec) {
-    const errors = [];
+    const errors = holdErrors(spec);
+    if (errors.length) return errors;
+    const timing = gateTiming(applyHold(RAW_GATE, spec));
     const lanes = { mechanism: 1, payoff: spec.shots.payoff.lanes };
     for (const [name, shot] of Object.entries(spec.shots)) {
       const rs = shot.requests || [];
-      const t = GATE_TIMING[name];
+      const t = timing[name];
       const ts = rs.map((r) => r.t);
       if (!ascending(ts)) errors.push(`shots.${name}.requests: must be ascending`);
       for (const r of rs) {
@@ -205,7 +233,7 @@ const crossChecks = {
     // The F2 rule, machine-checked: every mechanism still must show both halves of the claim, a
     // stop held in the gate in the blocked colour and a pass in the accent colour (travelling or
     // already a row on the platform).
-    const mt = GATE_TIMING.mechanism;
+    const mt = timing.mechanism;
     for (const f of spec.checkpoints.mechanism || []) {
       if (f > spec.shots.mechanism.frames) continue;
       const held = mech.some((r) => !r.ok && f >= r.t + mt.stopHeld[0] && f <= r.t + mt.stopHeld[1]);
