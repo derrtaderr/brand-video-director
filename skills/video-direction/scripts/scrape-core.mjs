@@ -1,5 +1,6 @@
 // skills/video-direction/scripts/scrape-core.mjs
 // Pure parsers for the real-product scrape: regex based, no DOM, no network.
+import { judge } from "./stills-check-core.mjs";
 
 const COLOUR = /^(#[0-9a-f]{3,8}|(rgba?|hsla?|lab|lch|oklab|oklch)\([^)]*\))$/i;
 
@@ -162,4 +163,69 @@ export function detectProductVisuals(html) {
     if (w && Number(w[1]) > 800) return true;
   }
   return false;
+}
+
+// When no labelled svg matches the brand, a header <img> is the next-best brand mark: first
+// one whose alt names the brand, then one whose src says "logo". Customer sections never count.
+export function findLogoImg(html, brand, base) {
+  const header = html.match(/<header\b[\s\S]*?<\/header>/i);
+  if (!header) return null;
+  const spans = customerSpans(header[0]);
+  const imgs = [];
+  const re = /<img\b[^>]*>/gi;
+  let m;
+  while ((m = re.exec(header[0]))) {
+    if (spans.some(([a, b]) => m.index >= a && m.index <= b)) continue;
+    const src = m[0].match(/\bsrc="([^"]+)"/i);
+    if (!src) continue;
+    const alt = (m[0].match(/\balt="([^"]*)"/i) || [])[1] || "";
+    imgs.push({ src: src[1], alt });
+  }
+  const resolve = (s) => {
+    try {
+      return new URL(s, base).href;
+    } catch {
+      return null;
+    }
+  };
+  const byAlt = brand && imgs.find((i) => i.alt.toLowerCase().includes(brand.toLowerCase()));
+  if (byAlt && resolve(byAlt.src)) return { url: resolve(byAlt.src), source: "img-alt" };
+  const bySrc = imgs.find((i) => /logo/i.test(i.src));
+  if (bySrc && resolve(bySrc.src)) return { url: resolve(bySrc.src), source: "img-src" };
+  return null;
+}
+
+// The HTML heuristic says what the page claims to contain; the slices say what the capture
+// actually shows. Visuals are true only if both agree (at least 2 non-blank slices), or a
+// human looked (--confirm-visuals). sliceRanges: [{ name, range }] or null if not measured.
+// captured: false is the offline --no-network mode, where no capture exists to measure.
+export function decideVisuals({ htmlSays, sliceRanges, confirm = false, captured = true, minRange = 8, minNonBlank = 2 }) {
+  const measured = Array.isArray(sliceRanges) && sliceRanges.length > 0;
+  const blankSlices = measured ? judge(sliceRanges, { minRange }).results.filter((r) => r.status === "BLANK").map((r) => r.name) : [];
+  const total = measured ? sliceRanges.length : 0;
+  const nonBlank = total - blankSlices.length;
+  const mostlyBlank = measured && blankSlices.length > total / 2;
+  const pixels = measured ? `${nonBlank} of ${total} slices non-blank` : "slices not measured";
+  let hasProductVisuals;
+  let visualsReason;
+  if (confirm) {
+    hasProductVisuals = true;
+    visualsReason = `--confirm-visuals (a human read the slices); ${pixels}`;
+  } else if (!captured) {
+    hasProductVisuals = Boolean(htmlSays);
+    visualsReason = `no capture taken (--no-network); HTML heuristic only`;
+  } else if (!htmlSays) {
+    hasProductVisuals = false;
+    visualsReason = `HTML shows no product visual; ${pixels}`;
+  } else if (!measured) {
+    hasProductVisuals = false;
+    visualsReason = `HTML suggests a product visual but ${pixels}`;
+  } else if (nonBlank < minNonBlank) {
+    hasProductVisuals = false;
+    visualsReason = `HTML suggests a product visual but only ${pixels} (need ${minNonBlank})`;
+  } else {
+    hasProductVisuals = true;
+    visualsReason = `HTML suggests a product visual and ${pixels}`;
+  }
+  return { hasProductVisuals, visualsReason, blankSlices, mostlyBlank };
 }
