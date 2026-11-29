@@ -103,7 +103,7 @@ user add it (via `/brand-init`, or by hand — see the template). Examples:
 One folder per piece: `video-work/<slug>/`. Inside it (note: HyperFrames may write renders into `composition/renders/` — copy the FINAL file up to the piece's `renders/` so deliverables live in one place). Every command in this skill runs from the project root, so every path in it is written from there, `video-work/<slug>/...`:
 
 - `scrape/` — the stage-0 capture of the real product (tokens, logo, icons, full-page
-  slices, `manifest.json`). `review-pack.mjs` hands it to the second reviewer as the F1
+  slices, one capture per viewport in `viewport/`, `manifest.json`). `review-pack.mjs` hands it to the second reviewer as the F1
   reference.
 - `treatment.md`, `style.md`, `boards.md` — the direction docs (treatment, the stage-2
   style direction, and the boardomatic).
@@ -157,7 +157,10 @@ thinking it hung. Renders longer than ~60s should surface progress.
    `manifest.json` whose `hasProductVisuals` says whether a product screen was found. The
    capture drives the browser over the DevTools protocol and scrolls the page first, so
    scroll-revealed content renders (`captureMethod`; it falls back to the plain screenshot
-   flag, which does not scroll). `hasProductVisuals` is true only when the HTML suggests a
+   flag, which does not scroll). Over CDP it also saves one capture per viewport, scrolled
+   in viewport-height steps, as `viewport/vp-<scrollY>.jpg` (`viewports`, `viewportCount`):
+   a pinned or scroll-driven section shows its UI only while scrolled into, so its slices of
+   the full-page capture come out near-blank and these are where its real UI is. `hasProductVisuals` is true only when the HTML suggests a
    product screen AND at least 2 slices are non-blank (`blankSlices`, `visualsReason`); a
    mostly blank capture prints a WARNING line. The logo falls back to a header `<img>`
    (`logoSource`). It

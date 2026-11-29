@@ -4,7 +4,7 @@
 // scrolls, so content that reveals on scroll (lazy images, scroll-triggered sections)
 // captures blank. This scrolls to the bottom in steps, waits, scrolls back, then captures.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { summariseSurfaces } from "./brand-from-scrape-core.mjs";
@@ -155,8 +155,9 @@ const SURFACES = `(() => {
   return { nodes, actions };
 })()`;
 
-// Writes a full-page PNG to `png`. Resolves { height, surfaces } or throws; the caller falls back.
-export async function cdpCapture({ chrome, url, png, maxHeight = 16000, stepMs = 250, timeoutMs = 45000 }) {
+// Writes a full-page PNG to `png` and, given viewportDir, one JPEG per viewport as
+// vp-<scrollY>.jpg. Resolves { height, surfaces, viewports } or throws; the caller falls back.
+export async function cdpCapture({ chrome, url, png, viewportDir = null, maxHeight = 16000, stepMs = 250, timeoutMs = 60000 }) {
   const { ws, cleanup } = launch(chrome, 15000);
   let client;
   let timer;
@@ -182,7 +183,26 @@ export async function cdpCapture({ chrome, url, png, maxHeight = 16000, stepMs =
         const sv = await s("Runtime.evaluate", { expression: SURFACES, returnByValue: true });
         if (sv?.result?.value) surfaces = summariseSurfaces(sv.result.value.nodes, sv.result.value.actions);
       } catch {}
-      return { height, surfaces };
+      // One capture per viewport, scrolled in viewport-height steps. A pinned or scroll-driven
+      // section shows its UI only while the page is scrolled into it, so the full-page capture
+      // (taken at the top) and its slices come out near-blank there; these keep the real UI.
+      const viewports = [];
+      if (viewportDir) {
+        mkdirSync(viewportDir, { recursive: true });
+        let last = -1;
+        for (let y = 0; y < height && viewports.length < Math.ceil(maxHeight / VIEW_H); y += VIEW_H) {
+          const at = await s("Runtime.evaluate", { expression: `(async () => { window.scrollTo(0, ${y}); await new Promise((r) => setTimeout(r, ${stepMs})); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return Math.round(window.scrollY); })()`, awaitPromise: true, returnByValue: true });
+          const sy = Number(at?.result?.value ?? y);
+          if (sy === last) break; // the page cannot scroll further: the last viewport is already saved
+          last = sy;
+          const shot = await s("Page.captureScreenshot", { format: "jpeg", quality: 85 });
+          const name = `vp-${String(sy).padStart(5, "0")}.jpg`;
+          writeFileSync(join(viewportDir, name), Buffer.from(shot.data, "base64"));
+          viewports.push(name);
+        }
+        await s("Runtime.evaluate", { expression: "window.scrollTo(0, 0)" });
+      }
+      return { height, surfaces, viewports };
     })();
     return await Promise.race([run, deadline]);
   } finally {

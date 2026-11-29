@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, chmodSync, readdirSync } from "node:fs";
+import { parseSignalStats } from "./stills-check-core.mjs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -262,6 +263,31 @@ test("CLI: the CDP capture records live surfaces, and a light site gets a near-w
   assert.equal(b.status, 0, b.stdout + b.stderr);
   assert.match(b.stdout, /canvas #fbfbfc/);
   assert.match(b.stdout, /accent #2d5bff/);
+});
+
+test("CLI: the CDP capture also saves one capture per viewport, so a scroll-driven section's real UI is kept", { skip: (!chrome || !hasFfmpeg) && "no headless browser or ffmpeg", timeout: 90000 }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const html = join(here, "fixtures", "scrape", "scroll-pinned.html");
+  const r = spawnSync("node", [CLI, `file://${html}`, "--out", out, "--html", html, "--chrome", chrome], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "cdp-scroll", m.notes.join("; "));
+  const files = readdirSync(join(out, "viewport")).sort();
+  assert.ok(files.length >= 3, files.join(", "));
+  assert.equal(m.viewportCount, files.length);
+  assert.deepEqual(m.viewports, files.map((f) => `viewport/${f}`));
+  assert.ok(files.every((f) => /^vp-\d{5}\.jpg$/.test(f)), files.join(", "));
+  assert.equal(files[0], "vp-00000.jpg");
+  // The panel is blank at the top (where the full-page capture is taken, so every slice is blank)
+  // and live one viewport down. Names carry the real scrollY, which scroll anchoring may shift.
+  const range = (f) => {
+    const s = spawnSync("ffmpeg", ["-v", "error", "-i", f, "-vf", "signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8" });
+    const st = parseSignalStats(s.stdout);
+    return st.ymax - st.ymin;
+  };
+  assert.equal(m.blankSlices.length, m.crops.length, "the fixture reproduces near-blank slices");
+  assert.ok(range(join(out, "viewport", files[1])) > 40, "the scroll-driven panel is captured live");
+  assert.match(r.stdout, /viewports \d+/);
 });
 
 test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
