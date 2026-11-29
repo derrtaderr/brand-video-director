@@ -216,3 +216,37 @@ test("CLI: non-blank slices plus HTML yes make hasProductVisuals true", { skip: 
   assert.deepEqual(m.blankSlices, []);
   assert.doesNotMatch(r.stdout, /WARNING/);
 });
+
+// A real headless browser, if one is installed: CHROME env, the macOS Chrome, or HyperFrames' shell.
+async function findChrome() {
+  const { readdirSync } = await import("node:fs");
+  const { homedir } = await import("node:os");
+  const c = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
+  try {
+    const root = join(homedir(), ".cache", "hyperframes", "chrome", "chrome-headless-shell");
+    for (const v of readdirSync(root)) for (const d of readdirSync(join(root, v))) c.push(join(root, v, d, "chrome-headless-shell"));
+  } catch {}
+  return c.find((p) => p && existsSync(p)) || null;
+}
+const chrome = await findChrome();
+
+test("CLI: the CDP capture scrolls the page, so scroll-revealed content is in the slices", { skip: (!chrome || !hasFfmpeg) && "no headless browser or ffmpeg", timeout: 90000 }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const html = join(here, "fixtures", "scrape", "scroll-reveal.html");
+  const r = spawnSync("node", [CLI, `file://${html}`, "--out", out, "--html", html, "--chrome", chrome], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "cdp-scroll", m.notes.join("; "));
+  assert.equal(m.hasProductVisuals, true, m.visualsReason);
+  assert.ok(m.blankSlices.length <= 1, `blank: ${m.blankSlices}`);
+});
+
+test("CLI: a browser that cannot speak CDP falls back to the screenshot flag", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const fake = fakeCapture(out, "testsrc2=s=1920x2000");
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--html", join(here, "fixtures", "scrape", "image-mock.html"), "--chrome", fake], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.captureMethod, "screenshot-flag");
+  assert.ok(m.notes.some((n) => /cdp capture failed/.test(n)), m.notes.join("; "));
+});
