@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { extractTokens, extractCopy, findLogoSvg, findAssetUrls } from "./scrape-core.mjs";
+import { extractTokens, extractCopy, findLogoSvg, findAssetUrls, findLogoImg, decideVisuals } from "./scrape-core.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fx = (n) => readFileSync(join(here, "fixtures", "scrape", n), "utf8");
@@ -131,4 +131,88 @@ test("CLI prints a visible logo note when no svg matches the brand", () => {
 test("the usage line documents --chrome and its macOS default", () => {
   const r = spawnSync("node", [CLI], { encoding: "utf8" });
   assert.match(r.stderr, /--chrome <path> \(default: macOS Google Chrome\)/);
+});
+
+test("decideVisuals: HTML says yes but most slices blank is false, with a reason", () => {
+  const d = decideVisuals({ htmlSays: true, sliceRanges: [{ name: "slice-0.jpg", range: 120 }, { name: "slice-1000.jpg", range: 0 }, { name: "slice-2000.jpg", range: 1 }] });
+  assert.equal(d.hasProductVisuals, false);
+  assert.deepEqual(d.blankSlices, ["slice-1000.jpg", "slice-2000.jpg"]);
+  assert.match(d.visualsReason, /1 of 3 slices non-blank/);
+  assert.equal(d.mostlyBlank, true);
+});
+
+test("decideVisuals: HTML yes and two non-blank slices is true; HTML no stays false", () => {
+  const ranges = [{ name: "a", range: 90 }, { name: "b", range: 200 }];
+  assert.equal(decideVisuals({ htmlSays: true, sliceRanges: ranges }).hasProductVisuals, true);
+  const no = decideVisuals({ htmlSays: false, sliceRanges: ranges });
+  assert.equal(no.hasProductVisuals, false);
+  assert.match(no.visualsReason, /HTML/);
+});
+
+test("decideVisuals: --confirm-visuals overrides blank slices", () => {
+  const d = decideVisuals({ htmlSays: false, sliceRanges: [{ name: "a", range: 0 }], confirm: true });
+  assert.equal(d.hasProductVisuals, true);
+  assert.match(d.visualsReason, /confirm-visuals/);
+  assert.deepEqual(d.blankSlices, ["a"]);
+});
+
+test("decideVisuals: slices not measured cannot vouch for visuals", () => {
+  const d = decideVisuals({ htmlSays: true, sliceRanges: null });
+  assert.equal(d.hasProductVisuals, false);
+  assert.match(d.visualsReason, /not measured/);
+});
+
+test("findLogoImg: header img by alt, then by src*=logo; customer logos ignored", () => {
+  const h = '<header><a href="/"><img alt="Ossaby" src="/brand/mark.svg"></a></header><section class="customers"><img alt="Ossaby partner" src="/c/logo-acme.svg"></section>';
+  assert.deepEqual(findLogoImg(h, "ossaby", "https://x.example/"), { url: "https://x.example/brand/mark.svg", source: "img-alt" });
+  const h2 = '<header><img src="/assets/site-logo.png" alt=""></header>';
+  assert.deepEqual(findLogoImg(h2, "ossaby", "https://x.example/"), { url: "https://x.example/assets/site-logo.png", source: "img-src" });
+  assert.equal(findLogoImg('<header><img src="/hero.png"></header><img alt="Ossaby" src="/x.png">', "ossaby", "https://x.example/"), null);
+});
+
+test("CLI --no-network: an img logo in the header is recorded with logoSource", () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const r = spawnSync("node", [CLI, "https://www.ossaby.example/", "--out", out, "--no-network", "--html", join(here, "fixtures", "scrape", "img-logo.html")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.logoSvg, null);
+  assert.equal(m.logoSource, "img-alt");
+  assert.equal(m.logoUrl, "https://www.ossaby.example/brand/ossaby-mark.png");
+  assert.equal(m.logoNote, null);
+});
+
+// A fake browser that "captures" a synthetic PNG, so the pixel judge runs on known slices.
+function fakeCapture(out, lavfi) {
+  const png = join(out, "synthetic.png");
+  const g = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", lavfi, "-frames:v", "1", png], { encoding: "utf8" });
+  if (g.status !== 0) return null;
+  const fake = join(out, "fake-chrome.sh");
+  writeFileSync(fake, `#!/bin/sh\nfor a in "$@"; do case "$a" in --screenshot=*) cp "${png}" "\${a#--screenshot=}";; esac; done\n`);
+  chmodSync(fake, 0o755);
+  return fake;
+}
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+test("CLI: blank slices make hasProductVisuals false even when the HTML says yes", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const fake = fakeCapture(out, "color=c=white:s=1920x3000");
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--html", join(here, "fixtures", "scrape", "image-mock.html"), "--chrome", fake], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.crops.length, 3);
+  assert.equal(m.hasProductVisuals, false);
+  assert.equal(m.blankSlices.length, 3);
+  assert.match(m.visualsReason, /0 of 3 slices non-blank/);
+  assert.match(r.stdout, /WARNING: 3 of 3 slices are blank/);
+});
+
+test("CLI: non-blank slices plus HTML yes make hasProductVisuals true", { skip: !hasFfmpeg && "ffmpeg not installed" }, () => {
+  const out = mkdtempSync(join(tmpdir(), "scrape-"));
+  const fake = fakeCapture(out, "testsrc2=s=1920x3000");
+  const r = spawnSync("node", [CLI, "https://example.com/", "--out", out, "--html", join(here, "fixtures", "scrape", "image-mock.html"), "--chrome", fake], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+  assert.equal(m.hasProductVisuals, true);
+  assert.deepEqual(m.blankSlices, []);
+  assert.doesNotMatch(r.stdout, /WARNING/);
 });

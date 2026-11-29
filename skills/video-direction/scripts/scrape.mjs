@@ -10,7 +10,8 @@
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { extractTokens, extractCopy, findLogoSvg, findAssetUrls, extractFonts, detectProductVisuals } from "./scrape-core.mjs";
+import { parseSignalStats } from "./stills-check-core.mjs";
+import { extractTokens, extractCopy, findLogoSvg, findAssetUrls, extractFonts, detectProductVisuals, findLogoImg, decideVisuals } from "./scrape-core.mjs";
 
 const USAGE = "usage: scrape.mjs <url> --out <dir> [--chrome <path> (default: macOS Google Chrome)] [--name <brand>] [--ffmpeg <path>] [--confirm-visuals] [--no-network --html <file> [--css <file>]]";
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -85,8 +86,23 @@ async function main() {
     } catch {}
   }
   const logoSvg = findLogoSvg(html, brand);
-  const logoNote = logoSvg || !brand ? null : `none matched brand "${brand}" (pass --name to set it)`;
+  const logoImg = logoSvg ? null : findLogoImg(html, brand, o.url);
+  const logoSource = logoSvg ? "svg-aria-label" : logoImg ? logoImg.source : null;
+  const logoUrl = logoImg ? logoImg.url : null;
+  // A header img found only by src*=logo does not confirm the brand name, so the note stays.
+  const logoNote = logoSvg || logoSource === "img-alt" || !brand ? null : `none matched brand "${brand}" (pass --name to set it)${logoUrl ? `; using the header image ${logoUrl}` : ""}`;
   if (logoSvg) writeFileSync(join(o.out, "logo.svg"), logoSvg);
+  let logoFile = logoSvg ? "logo.svg" : null;
+  if (logoUrl && !o.noNetwork && !o.html) {
+    try {
+      const ext = (new URL(logoUrl).pathname.match(/\.(svg|png|jpe?g|webp|gif|avif)$/i) || [, "png"])[1].toLowerCase();
+      logoFile = `logo.${ext}`;
+      writeFileSync(join(o.out, logoFile), await get(logoUrl, true));
+    } catch (e) {
+      logoFile = null;
+      notes.push(`logo image skipped: ${e.message}`);
+    }
+  }
   const assets = findAssetUrls(html, o.url);
   const fonts = extractFonts(html + "\n" + css);
 
@@ -107,6 +123,7 @@ async function main() {
   }
 
   const captures = [];
+  let captureMethod = null;
   const crops = [];
   let captureFail = null;
   let sliceFail = null;
@@ -119,6 +136,7 @@ async function main() {
       if (!existsSync(png)) captureFail = `capture failed (chrome exit ${r.status})`;
       else {
         captures.push("capture-1920.png");
+        captureMethod = "screenshot-flag";
         let height = 8000;
         const pr = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", png], { encoding: "utf8" });
         if (pr.status === 0 && Number(pr.stdout.trim()) > 0) height = Number(pr.stdout.trim());
@@ -147,11 +165,28 @@ async function main() {
     process.exit(1);
   }
 
-  const hasProductVisuals = o.confirm || detectProductVisuals(html);
-  const manifest = { url: o.url, tokens, copy, logoSvg, icons, fonts, captures, crops, hasProductVisuals, logoNote, customerLogos: assets.customerLogos, notes };
+  // Truth from pixels: the HTML can promise a product screen the capture never shows
+  // (scroll-revealed content). Each slice is measured with the stills-check luma judge.
+  let sliceRanges = null;
+  if (!o.noNetwork) {
+    sliceRanges = [];
+    for (const name of crops) {
+      const r = spawnSync(o.ffmpeg, ["-v", "error", "-i", join(o.out, name), "-vf", "signalstats,metadata=print:file=-", "-f", "null", "-"], { encoding: "utf8" });
+      const st = r.status === 0 ? parseSignalStats(r.stdout) : null;
+      if (!st) {
+        notes.push(`slice ${name} not measured`);
+        continue;
+      }
+      sliceRanges.push({ name, range: st.ymax - st.ymin });
+    }
+  }
+  const { hasProductVisuals, visualsReason, blankSlices, mostlyBlank } = decideVisuals({ htmlSays: detectProductVisuals(html), sliceRanges, confirm: o.confirm, captured: !o.noNetwork });
+  const manifest = { url: o.url, tokens, copy, logoSvg, logoSource, logoUrl, logoFile, icons, fonts, captures, captureMethod, crops, hasProductVisuals, visualsReason, blankSlices, logoNote, customerLogos: assets.customerLogos, notes };
   writeFileSync(join(o.out, "manifest.json"), JSON.stringify(manifest, null, 2));
   console.log(`SCRAPE ${o.url}: PASS`);
-  console.log(`  tokens ${tokens.length}, copy ${copy.length}, logo ${logoSvg ? "yes" : "no"}, icons ${icons.length}, fonts ${fonts.length}, captures ${captures.length}, slices ${crops.length}, product visuals ${hasProductVisuals}`);
+  console.log(`  tokens ${tokens.length}, copy ${copy.length}, logo ${logoSource || "no"}, icons ${icons.length}, fonts ${fonts.length}, captures ${captures.length}, slices ${crops.length}, product visuals ${hasProductVisuals}`);
+  console.log(`  visuals: ${visualsReason}`);
+  if (mostlyBlank) console.log(`  WARNING: ${blankSlices.length} of ${crops.length} slices are blank; the capture shows no real product UI (scroll-revealed content?). Read the slices; do not build [ui] beats from them.`);
   if (logoNote) console.log(`  logo: ${logoNote}`);
   for (const n of notes) console.log(`  note: ${n}`);
   process.exit(0);
