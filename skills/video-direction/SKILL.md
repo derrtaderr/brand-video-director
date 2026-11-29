@@ -417,7 +417,15 @@ thinking it hung. Renders longer than ~60s should surface progress.
       beat's timing and its first frame's scale and contrast); F10 to the boards; F9 to the
       choreography columns; F4 (with `css-collision.mjs` re-run), F6 and F8 to the build; F7
       to the caption gate; F11, F13, F14 and F18 to the build (the template README states them as build rules); F12 to the caption gate; F15 to the kit spec beside the UI beats it must agree with; F16 and F17 to the boards and VO script; a NEW finding to whichever stage owns what it describes. Fix,
-      then restart this checklist at step 1 and review again on two other fresh subagents. A
+      then restart this checklist at step 1 and review again on two other fresh subagents.
+      **Stopping rule (2026-11-29; fresh reviewers find new polish every round, so a loop
+      with no end never converges):** the second round is a fix-check. Archive the first
+      round's replies, re-pack with `review-pack.mjs <piece> --prior <that archive>`, and run
+      the verdict with `--prior <piece>/review/prior-findings.md`: every earlier finding needs
+      a passing `FIX<n>` line, every F-id is graded again, and only a `NEW` blocker fails
+      (a `NEW` note is printed for the backlog and never fails). After the second round the
+      film goes to the user with whatever is left listed plainly, pass or not; a third round
+      runs only on the user's yes. A note that turns up on two films becomes a fix note. A
       missing product reference (`F1: unverified`) is fixed by supplying one, not by
       presenting anyway. No poster is baked and no ledger row is written on a non-PASS.
    9. **Only on PASS: bake the poster.** Pull the HOLD still (`beat<n>-hold`) of the

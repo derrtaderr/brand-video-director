@@ -298,3 +298,33 @@ test("the motion critic and pixel gate receipts are required on every piece", { 
   assert.equal(r.status, 1);
   assert.match(r.stdout, /missing gate receipts.*motion-floor, motion-pixels$/m);
 });
+
+// Stopping rule (2026-11-29): round 2 is a fix-check. --prior <dir> holds the last round's replies.
+test("--prior writes review/prior-findings.md and puts the fix-check section in prompt.md", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
+  const d = piece();
+  const prior = join(d, "_prior-drop", "review-round-1");
+  mkdirSync(prior, { recursive: true });
+  writeFileSync(join(prior, "reply-a.md"), "F7: fail — beat7-in\n1. beat7-in 32.8s — F7 — caption on a request block\n");
+  writeFileSync(join(prior, "reply-b.md"), "NEW1: blocker — beat3-hold — ghost\n1. beat3-hold 14.9s — NEW — ghost label before the block\n");
+  const r = run(d, "--prior", prior);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const pf = readFileSync(join(d, "review", "prior-findings.md"), "utf8");
+  assert.match(pf, /^1\. beat7-in 32\.8s — F7 — caption on a request block$/m);
+  assert.match(pf, /^2\. beat3-hold 14\.9s — NEW — ghost label before the block$/m);
+  const p = readFileSync(join(d, "review", "prompt.md"), "utf8");
+  assert.match(p, /FIX<n>: pass\|fail/);
+  assert.match(p, /prior-findings\.md/);
+});
+
+test("--prior with no replies in the dir fails (a fix-check needs the findings it checks)", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
+  const d = piece();
+  const empty = join(d, "_prior-drop", "review-round-1");
+  mkdirSync(empty, { recursive: true });
+  assert.equal(run(d, "--prior", empty).status, 1);
+});
+
+test("second-review.md defines blocker vs note for NEW findings", () => {
+  const s = readFileSync(join(REF, "second-review.md"), "utf8");
+  assert.match(s, /NEW<n>: blocker\|note/);
+  assert.match(s, /note.*does not fail|never fails/i);
+});
