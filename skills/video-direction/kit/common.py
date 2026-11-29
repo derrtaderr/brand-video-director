@@ -302,6 +302,25 @@ def floor(mat):
     return box("Floor", (200.0, 200.0, 0.02), (0.0, 0.0, -0.01), mat, smooth=False)
 
 
+def floor_material(spec, pal):
+    """The floor, from the spec's optional floor_falloff (0..1, validated by runner-core.mjs).
+    1 (default) is the lit floor: it shades with the lights, so it darkens with distance.
+    0 is flat: no diffuse or specular response and emission at exactly its colour, so every
+    pixel of it is that colour and the 3D world matches a flat 2D canvas. Between, a blend.
+    A floor that is not fully lit defaults to the canvas colour when palette.floor is absent."""
+    f = max(0.0, min(1.0, float(spec.get("floor_falloff", 1.0))))
+    colour = pal["floor"]
+    if f < 1.0 and "floor" not in spec["palette"]:
+        colour = hex_to_linear(spec["palette"]["canvas"])
+    mat = flat_material("FloorM", scale_rgb(colour, f), roughness=0.85, emission=colour, strength=1.0 - f)
+    b = bsdf(mat)
+    for name in ("Specular IOR Level", "Specular"):
+        if name in b.inputs:
+            b.inputs[name].default_value = b.inputs[name].default_value * f
+            break
+    return mat
+
+
 # ---------- animation ----------
 def key(ob, path, frame, value):
     setattr(ob, path, value)

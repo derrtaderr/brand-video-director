@@ -14,6 +14,18 @@
       "type": "integer",
       "minimum": 0
     },
+    "floor_falloff": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "optional: how much the floor shades with light and distance. 1 (default) is the lit floor, 0 is flat: the floor renders exactly its colour (palette.floor, else the canvas), so the 3D world matches a flat 2D canvas"
+    },
+    "top_fade": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "optional: the fraction of the frame height, from the top, that fades into the canvas colour at encode (0 or absent: none), so the horizon dissolves into a 2D canvas"
+    },
     "palette": {
       "type": "object",
       "required": [

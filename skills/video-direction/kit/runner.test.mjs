@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -287,4 +287,73 @@ test("run.mjs runs from a path with a space in it (the main guard is path-safe)"
   const r = spawnSync(process.execPath, [join(root, "kit", "run.mjs")], { encoding: "utf8" });
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stdout.split("\n")[0], /^KIT usage: FAIL/);
+});
+
+test("floor_falloff and top_fade validate as numbers in 0..1 on every kit type", () => {
+  for (const type of KIT_TYPES) {
+    const s = JSON.parse(readFileSync(join(KIT, type, "example.json"), "utf8"));
+    assert.deepEqual(validateSpec(type, { ...s, floor_falloff: 0, top_fade: 0.35 }), [], type);
+    assert.ok(validateSpec(type, { ...s, floor_falloff: 1.5 }).some((e) => /floor_falloff: 1.5 is above the maximum 1/.test(e)), type);
+    assert.ok(validateSpec(type, { ...s, top_fade: -0.1 }).some((e) => /top_fade: -0.1 is below the minimum 0/.test(e)), type);
+    assert.ok(validateSpec(type, { ...s, top_fade: "yes" }).some((e) => /top_fade: must be a number/.test(e)), type);
+  }
+});
+
+test("shotCommands: top_fade overlays a canvas-colour gradient at the top during encode; none without it", () => {
+  const plain = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k" });
+  assert.ok(!plain.encode.args.includes("-filter_complex"));
+  const c = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out: "/o", blender: "b", kitDir: "k", topFade: 0.25, canvas: "#fbfbfc" });
+  const fc = c.encode.args[c.encode.args.indexOf("-filter_complex") + 1];
+  assert.match(fc, /r=251:g=251:b=252/);
+  assert.match(fc, /270/, "a quarter of 1080 rows");
+  assert.match(fc, /overlay/);
+  assert.match(c.encode.args.join(" "), /\/o\/payoff\.mp4$/);
+});
+
+test("top_fade encode: the top row is the canvas, the bottom untouched", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg absent" }, () => {
+  const out = mkdtempSync(join(tmpdir(), "kit-fade-"));
+  const frames = join(out, "payoff-frames");
+  mkdirSync(frames);
+  for (const n of [1, 2]) spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xff0000:s=1920x1080", "-frames:v", "1", join(frames, `f_000${n}.png`)]);
+  const c = shotCommands({ type: "stream-from-log", specPath: "s.json", shot: "payoff", out, blender: "b", kitDir: "k", topFade: 0.3, canvas: "#204060" });
+  const r = spawnSync(c.encode.cmd, c.encode.args, { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const px = (y) => {
+    const p = spawnSync("ffmpeg", ["-v", "error", "-i", c.mp4, "-vf", `crop=2:2:960:${y},format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { encoding: "buffer" });
+    assert.ok(p.stdout.length >= 3, p.stderr.toString());
+    return [...p.stdout].slice(0, 3);
+  };
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 12);
+  assert.ok(near(px(0), [0x20, 0x40, 0x60]), `top ${px(0)}`);
+  assert.ok(near(px(1000), [255, 0, 0]), `bottom ${px(1000)}`);
+});
+
+test("floor_falloff 0 builds a flat, shadeless floor in the canvas colour; the default stays lit", { timeout: 300000 }, (t) => {
+  if (!BLENDER_OK) return t.skip("Blender or ffmpeg is not available on this machine");
+  const probe = `import bpy
+m = bpy.data.materials["FloorM"]
+b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+print("FLOOR", round(b.inputs["Emission Strength"].default_value, 3), round(max(b.inputs["Base Color"].default_value[:3]), 3), [round(x, 3) for x in b.inputs["Emission Color"].default_value[:3]])`;
+  const runOne = (extra) => {
+    const out = mkdtempSync(join(tmpdir(), "kit-floor-"));
+    const s = { ...JSON.parse(readFileSync(join(KIT, "stream-from-log", "example.json"), "utf8")), ...extra };
+    delete s.palette.floor; // the flat floor then takes the canvas colour
+    const spec = join(out, "spec.json");
+    writeFileSync(spec, JSON.stringify(s));
+    const c = shotCommands({ type: "stream-from-log", specPath: spec, shot: "mechanism", out, blender: BLENDER, frames: 1, samples: 1 });
+    const b = spawnSync(c.build.cmd, c.build.args, { encoding: "utf8" });
+    assert.equal(b.status, 0, b.stdout + b.stderr);
+    const pk = spawnSync(BLENDER, ["-b", "--factory-startup", c.blend, "--python-expr", probe], { encoding: "utf8" });
+    const m = pk.stdout.match(/FLOOR (\S+) (\S+) (\[.*\])/);
+    assert.ok(m, pk.stdout + pk.stderr);
+    return { strength: Number(m[1]), base: Number(m[2]), emission: JSON.parse(m[3]), canvas: s.palette.canvas };
+  };
+  const flat = runOne({ floor_falloff: 0 });
+  assert.equal(flat.strength, 1);
+  assert.equal(flat.base, 0);
+  const lin = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  lin(flat.canvas).forEach((v, i) => assert.ok(Math.abs(v - flat.emission[i]) < 0.002, `floor emission ${flat.emission} is the canvas ${flat.canvas}`));
+  const lit = runOne({});
+  assert.equal(lit.strength, 0);
+  assert.ok(lit.base > 0);
 });

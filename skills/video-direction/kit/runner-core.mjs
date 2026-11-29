@@ -247,12 +247,21 @@ export const pad4 = (n) => String(n).padStart(4, "0");
 // The three external steps for one shot. Blender runs with --factory-startup so a user's
 // add-ons and startup file never leak into a build, and --python-exit-code 1 because
 // Blender otherwise exits 0 when build.py raises.
-export function shotCommands({ type, specPath, shot, out, blender, kitDir = KIT_DIR, frames, samples }) {
+// topFade (spec.top_fade): the top fraction of the frame fades into `canvas` at encode, one
+// generated gradient overlaid on every frame (overlay repeats its single frame).
+export function topFadeFilter(topFade, canvas, height = 1080) {
+  const rows = Math.round(topFade * height);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(canvas.slice(i, i + 2), 16));
+  return `color=c=black:s=1920x${height}:d=1:r=1,format=rgba,geq=r=${r}:g=${g}:b=${b}:a='if(lt(Y\\,${rows})\\,255*(1-Y/${rows})\\,0)'[fade];[0:v][fade]overlay=format=auto,format=yuv420p[v]`;
+}
+
+export function shotCommands({ type, specPath, shot, out, blender, kitDir = KIT_DIR, frames, samples, topFade, canvas }) {
   const blend = join(out, `${shot}.blend`);
   const framesDir = join(out, `${shot}-frames`);
   const overrides = [];
   if (frames !== undefined) overrides.push("--frames", String(frames));
   if (samples !== undefined) overrides.push("--samples", String(samples));
+  const fade = topFade > 0 && canvas ? ["-filter_complex", topFadeFilter(topFade, canvas), "-map", "[v]"] : [];
   return {
     blend,
     framesDir,
@@ -265,7 +274,7 @@ export function shotCommands({ type, specPath, shot, out, blender, kitDir = KIT_
     render: { cmd: blender, args: ["-b", "--factory-startup", blend, "-a"] },
     encode: {
       cmd: "ffmpeg",
-      args: ["-v", "error", "-y", "-framerate", "30", "-start_number", "1", "-i", join(framesDir, "f_%04d.png"), "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30", join(out, `${shot}.mp4`)],
+      args: ["-v", "error", "-y", "-framerate", "30", "-start_number", "1", "-i", join(framesDir, "f_%04d.png"), ...fade, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30", join(out, `${shot}.mp4`)],
     },
   };
 }

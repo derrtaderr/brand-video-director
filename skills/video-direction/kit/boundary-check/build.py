@@ -349,7 +349,7 @@ def main():
         canvas_hex=spec["palette"]["canvas"],
         frames_dir=os.path.abspath(opt["frames-dir"]),
     )
-    K.floor(K.flat_material("FloorM", pal["floor"], roughness=0.85))
+    K.floor(K.floor_material(spec, pal))
     K.three_point_rig()
     (build_mechanism if shot == "mechanism" else build_payoff)(spec, pal, frames)
     os.makedirs(os.path.dirname(os.path.abspath(blend_path)), exist_ok=True)

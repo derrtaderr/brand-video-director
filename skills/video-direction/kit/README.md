@@ -107,6 +107,18 @@ absent), `shots`, `checkpoints`, optional `seed` (the jitter in the generated pa
 `labels`: the scene renders no text and nothing reads them, so the key is rejected rather than
 silently carried.
 
+### Matching a flat 2D canvas (every type)
+
+Two optional spec keys, both numbers from 0 to 1, validated like the rest:
+
+- `floor_falloff`: how much the floor shades with the lights, so how much it darkens with
+  distance. 1 (default) is the lit floor. 0 is flat: no diffuse or specular response, emission at
+  exactly its colour (`palette.floor`, else the canvas), so the floor and the world are one colour
+  and the 3D world sits on the same flat canvas as the 2D scenes around it.
+- `top_fade`: the fraction of the frame height, from the top, faded into the canvas colour when
+  the frames are encoded (absent or 0: none). Use it with `floor_falloff: 0` so the horizon
+  dissolves into the canvas.
+
 ## Rules every type keeps (in `common.py`)
 
 - Meshes via `bpy.data` + `bmesh` only, never `bpy.ops` (context breaks after read_homefile;

@@ -39,7 +39,7 @@ export function runKit({ type, spec: specPath, out, frames, samples, shot: only,
   if (shots.length === 0) return { ok: false, errors: [`no shot named "${only}"`] };
   const results = [];
   for (const shot of shots) {
-    const c = shotCommands({ type, specPath: absSpec, shot, out: absOut, blender, frames, samples });
+    const c = shotCommands({ type, specPath: absSpec, shot, out: absOut, blender, frames, samples, topFade: spec.top_fade, canvas: spec.palette.canvas });
     rmSync(c.framesDir, { recursive: true, force: true });
     rmSync(c.stillsDir, { recursive: true, force: true });
     step(`${shot}: build`, c.build);
