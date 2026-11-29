@@ -270,6 +270,13 @@ thinking it hung. Renders longer than ~60s should surface progress.
    (`npx hyperframes tts` / MusicGen); else silent per the brand file. A generation failure
    falls back a tier and never blocks the render. Record the mode that actually shipped
    (vo / music / silent) for QC.
+   **Music (stage 3, with the bed).** Follow the music recipe in `references/audio-elevenlabs.md`:
+   one of three palettes (felt piano and pads, minimal pluck or arp, marimba motif), about
+   100 BPM, one key that the SFX share, a composition plan whose sections carry the arc
+   (motif from 0 s, layers not volume under the mechanism, the lift at the payoff, a tonic
+   resolve with a 1.5-2 s ring-out at the logo), instrumental, negative styles "abrupt ending,
+   vocals, drops, risers, dramatic dynamics", generated at 47-48 s for 45 s and trimmed to the
+   first transient.
    **Sound design** (any piece with UI actions, a 3D mechanism or a wordmark, when a key is
    available): write a cue list (`[{sound, t, gainDb}]`) against the locked timeline from the
    palette in `references/sound-design.md`: 3-4 soft-attack UI ticks pitched to the music key,

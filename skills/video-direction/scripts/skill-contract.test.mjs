@@ -78,3 +78,10 @@ test("sfx --key-file and the keyless derive are documented", () => {
   assert.match(skill, /--key-file/);
   assert.match(skill, /derive[^.]*needs no key/);
 });
+
+test("music guidance: three palettes, ~100 BPM, one key, a composition plan with the arc, instrumental, negative styles, 47-48 s trimmed to the first transient", () => {
+  const ref = readFileSync(join(SKILL_DIR, "references", "audio-elevenlabs.md"), "utf8");
+  const music = ref.slice(ref.indexOf("## Music recipe"));
+  for (const k of [/felt piano/i, /pluck|arp/i, /marimba|mallet/i, /100 BPM/, /one key/i, /composition_plan/, /motif from 0 s/i, /layers, not volume/i, /lift at the payoff/i, /tonic/i, /1\.5-2 s ring-out/, /force_instrumental/, /abrupt ending, vocals, drops, risers, dramatic dynamics/, /47-48 s/, /first transient/i, /gentle ending/]) assert.match(music, k, String(k));
+  assert.match(skill, /Music \(stage 3, with the bed\)[\s\S]*audio-elevenlabs\.md/);
+});

@@ -107,32 +107,47 @@ ffmpeg -y -i /tmp/vo-raw.mp3 \
 
 Place `vo.m4a` in `AUDIO_DIR`. HyperFrames scores the render from whatever sits there.
 
-## Music recipe (audio mode = music)
+## Music recipe (audio mode = music, and the bed under any VO)
 
-**1. Build the prompt.** Compose it from three inputs that are already decided:
+**1. Pick one palette.** Instrumental, one key for the whole piece (the SFX palette is
+generated in the same key, `sfx.mjs generate --key`), about 100 BPM:
 
-- the treatment's **mood / register** (the feel the piece is going for),
-- the brand file's **Audio defaults** (default bed description, any genre the brand
-  leans on),
-- the **target duration** from the runtime budget.
+1. **Felt piano** + airy pads + a soft pulse, 95-105 BPM.
+2. **Minimal electronic pluck or arp** + a sub pulse, 100-110 BPM.
+3. **Marimba or mallet motif** + light percussion, about 100 BPM.
 
-Keep it one or two concrete sentences. Example shape: `"instrumental lofi boom-bap,
-~85 BPM, warm and unhurried, no vocals, loops cleanly, 35 seconds"`. Name BPM when the
-piece cuts to the beat.
+Pick by the brand's register (warm and human: 1; technical and precise: 2; light and
+friendly: 3) and write the pick, its BPM and its key in `treatment.md`.
 
-**2. Generate the bed.**
+**2. Write a composition plan with the arc.** The arc follows the boards, by section:
+
+- **motif from 0 s**: the motif plays in the first second, no ambient wait;
+- **sparse under the problem**: the motif and little else;
+- **layers, not volume, under the mechanism**: add an instrument per step, keep the level;
+- **lift at the payoff**: the full harmonic lift lands on the payoff beat;
+- **resolve on the tonic** at the logo, with a **1.5-2 s ring-out** after the last note.
+
+The first section carries 6-7 positive styles (they set the genre for the whole piece: the
+palette, the BPM, the key, "instrumental", "warm", "clean mix"). The last is an `[Outro]`
+section with "gentle ending" and "resolves on the tonic". Every section's negative styles
+include **"abrupt ending, vocals, drops, risers, dramatic dynamics"**. Section lengths sum to
+**47-48 s** for a 45 s piece (generate a little long, then trim; scale for other runtimes).
+
+**3. Generate the bed.** With a plan, POST `composition_plan`; every section's `lines` stays
+empty so it is instrumental. With a plain prompt instead, set **`force_instrumental: true`**
+and put the arc, BPM, key and negative styles in the prompt.
 
 ```bash
 # Key on stdin via -H @- so it never enters curl's argv (invisible to `ps`).
+# plan.json: {"positive_global_styles":[...6-7...],"negative_global_styles":["abrupt ending","vocals","drops","risers","dramatic dynamics"],
+#             "sections":[{"section_name":"Motif","positive_local_styles":[...],"negative_local_styles":[...],"duration_ms":8000,"lines":[]}, ...,
+#                         {"section_name":"Outro","positive_local_styles":["gentle ending","resolves on the tonic"],"negative_local_styles":[...],"duration_ms":6000,"lines":[]}]}
 printf 'xi-api-key: %s\r\n' "$ELEVENLABS_API_KEY" | curl -s -m "$CURL_TIMEOUT" -X POST \
   "https://api.elevenlabs.io/v1/music" \
   -H @- \
   -H "Content-Type: application/json" \
   -o /tmp/music-raw.mp3 \
-  -d '{
-    "prompt": "'"$MUSIC_PROMPT"'",
-    "music_length_ms": '"$DURATION_MS"'
-  }' || { echo "music call failed → fall back"; exit 0; }
+  -d "{\"composition_plan\": $(cat plan.json)}" || { echo "music call failed → fall back"; exit 0; }
 
 ffprobe -v error -show_entries stream=codec_type -of csv=p=0 /tmp/music-raw.mp3 | grep -q audio \
   || { echo "music response was not audio (likely a key/quota/scope error) → fall back"; exit 0; }
@@ -141,7 +156,12 @@ ffprobe -v error -show_entries stream=codec_type -of csv=p=0 /tmp/music-raw.mp3 
 If the account lacks the music scope, the endpoint returns a JSON error, the ffprobe
 guard catches it, and the piece falls back. Do not treat that as a hard stop.
 
-**3. Master.** Same chain as VO — loudnorm to the target with short fades:
+**Trim to the first transient.** Cut the head so the motif's first note sits at 0 s:
+`ffmpeg -y -i /tmp/music-raw.mp3 -af "silenceremove=start_periods=1:start_threshold=-45dB" /tmp/music-trim.wav`.
+Keep the tail: the ring-out is part of the ending. Use the trimmed file as the plan's `bed`;
+`mix.mjs` sets its level by measurement and its bed gate checks it is heard in every gap.
+
+**4. Master (a music-only piece with no mix plan).** Under VO the bed goes into `mix.mjs` instead, which sets its level. Same chain as VO, loudnorm to the target with short fades:
 
 ```bash
 ffmpeg -y -i /tmp/music-raw.mp3 \
@@ -150,7 +170,7 @@ ffmpeg -y -i /tmp/music-raw.mp3 \
   "$AUDIO_DIR/bed.m4a"
 ```
 
-**4. First-beat padding (music-cut pieces only).** When the boardomatic cuts land on the
+**5. First-beat padding (music-cut pieces only).** When the boardomatic cuts land on the
 beat grid, the first kick must sit on the first cut, not wherever the generation happened
 to start. Pad the head of the track with silence so beat one lands on the grid time the
 boards specify (the proven value is a first kick at 0.5s). Insert the pad BEFORE the
