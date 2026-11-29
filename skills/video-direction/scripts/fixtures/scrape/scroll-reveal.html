@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><title>Reveal</title><style>
+body{margin:0;background:#fff;font:48px sans-serif}
+section{height:1000px;opacity:0;transition:none}
+section.on{opacity:1}
+section:nth-child(odd){background:#123456;color:#fff}
+section:nth-child(even){background:#e0a030;color:#000}
+</style></head><body>
+<section>Dashboard one</section><section>Dashboard two</section><section>Dashboard three</section><section>Dashboard four</section>
+<img width="1200" src="data:," alt="">
+<script>
+// Content reveals only once the page has actually been scrolled past it.
+const reveal = () => document.querySelectorAll("section").forEach((s) => { if (s.offsetTop < window.scrollY + window.innerHeight * 0.5 && window.scrollY > 0) s.classList.add("on"); });
+window.addEventListener("scroll", reveal, { passive: true });
+</script></body></html>

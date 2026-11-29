@@ -154,7 +154,13 @@ thinking it hung. Renders longer than ~60s should surface progress.
    Chromium, pass `--chrome <path to the browser binary>`. A missing browser is a FAIL that
    names the path it tried.
    It writes the tokens, the logo, the icons, a full-page capture with slices, and a
-   `manifest.json` whose `hasProductVisuals` says whether a product screen was found. It
+   `manifest.json` whose `hasProductVisuals` says whether a product screen was found. The
+   capture drives the browser over the DevTools protocol and scrolls the page first, so
+   scroll-revealed content renders (`captureMethod`; it falls back to the plain screenshot
+   flag, which does not scroll). `hasProductVisuals` is true only when the HTML suggests a
+   product screen AND at least 2 slices are non-blank (`blankSlices`, `visualsReason`); a
+   mostly blank capture prints a WARNING line. The logo falls back to a header `<img>`
+   (`logoSource`). It
    FAILs when nothing was captured; a fail is fixed (a different URL, the app's own page,
    `--confirm-visuals` after reading the slices yourself), never skipped. When there is no
    `motion-brand.md` yet, seed one from the capture:

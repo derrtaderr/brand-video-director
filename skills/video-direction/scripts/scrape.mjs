@@ -5,11 +5,13 @@
 // Usage: scrape.mjs <url> --out <dir> [--chrome <path>] [--name <brand>] [--ffmpeg <path>] [--confirm-visuals] [--no-network [--html f] [--css f]]
 //   --chrome  the headless browser for the capture; default is the macOS Google Chrome install,
 //             /Applications/Google Chrome.app/Contents/MacOS/Google Chrome. Pass it on Linux,
-//             Windows or for Chromium.
+//             Windows or for Chromium. The capture drives it over CDP (cdp-capture.mjs) and
+//             scrolls the page first; on failure it falls back to the --screenshot flag.
 // Exit 0 PASS, 1 FAIL, 2 usage error.
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { cdpCapture } from "./cdp-capture.mjs";
 import { parseSignalStats } from "./stills-check-core.mjs";
 import { extractTokens, extractCopy, findLogoSvg, findAssetUrls, extractFonts, detectProductVisuals, findLogoImg, decideVisuals } from "./scrape-core.mjs";
 
@@ -132,11 +134,20 @@ async function main() {
       captureFail = `chrome not found at ${o.chrome} (pass --chrome <path>)`;
     } else {
       const png = join(o.out, "capture-1920.png");
-      const r = spawnSync(o.chrome, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=1920,8000", "--virtual-time-budget=12000", `--screenshot=${png}`, o.url], { encoding: "utf8" });
-      if (!existsSync(png)) captureFail = `capture failed (chrome exit ${r.status})`;
-      else {
+      // Preferred: drive the browser over CDP and scroll the page so scroll-revealed content
+      // renders. Fallback: the --screenshot flag, which never scrolls (the pixel judge below
+      // then catches a blank capture).
+      try {
+        await cdpCapture({ chrome: o.chrome, url: o.url, png });
+        captureMethod = "cdp-scroll";
+      } catch (e) {
+        notes.push(`cdp capture failed (${e.message}); fell back to --screenshot, which does not scroll`);
+        const r = spawnSync(o.chrome, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--run-all-compositor-stages-before-draw", "--window-size=1920,8000", "--virtual-time-budget=20000", `--screenshot=${png}`, o.url], { encoding: "utf8" });
+        if (existsSync(png)) captureMethod = "screenshot-flag";
+        else captureFail = `capture failed (chrome exit ${r.status})`;
+      }
+      if (captureMethod) {
         captures.push("capture-1920.png");
-        captureMethod = "screenshot-flag";
         let height = 8000;
         const pr = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", png], { encoding: "utf8" });
         if (pr.status === 0 && Number(pr.stdout.trim()) > 0) height = Number(pr.stdout.trim());
