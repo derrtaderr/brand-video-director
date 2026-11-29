@@ -287,7 +287,11 @@ thinking it hung. Renders longer than ~60s should surface progress.
    by 10 dB or more): each stem is measured first, the VO set to -16 LUFS, the bed to about
    -22 LUFS on its own with a 2.5 dB dip at 2.5 kHz under one VO-keyed ducker (about 8 dB,
    18 ms attack, 500 ms release; no extra static cut), the SFX bus to peak 8 dB under the VO
-   peaks; `swellFrom` lifts the bed gently into the end. It masters two-pass to -14 LUFS / -1.5 dBTP, FAILs on dead air, and on
+   peaks; `swellFrom` lifts the bed gently into the end. It masters two-pass to -14 LUFS / -1.5 dBTP, FAILs on dead air,
+   and runs the bed gate: in every VO gap of 0.4 s or more it reads the bed's momentary
+   loudness (a 3 s short-term window cannot resolve a gap that short) and FAILs when the bed
+   is below -32 LUFS there (inaudible), or when under any line it sits within 10 dB of the VO
+   (masking). It prints every gap's number and writes them into the receipt. On
    PASS writes `receipts/mix.json`. A bed shorter than the piece fails; crossfade-extend it
    first.
    **Before any render, five gates in this order.** First `npx hyperframes check`. Then the

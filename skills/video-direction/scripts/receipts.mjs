@@ -55,14 +55,15 @@ export function hashFiles(files) {
 // `inputs`: extra files the verdict depends on (mix passes its plan, every VO file, the bed
 // and the sfx bus). They are stored as absolute paths and re-hashed with the target's files,
 // so regenerating one input without re-running the gate makes the receipt stale.
-export function writeReceipt(piece, gate, target, inputs = []) {
+// `data`: the gate's own numbers, stored in the receipt beside the hashes (mix: levels, bed gate).
+export function writeReceipt(piece, gate, target, inputs = [], data = null) {
   if (!piece) return null;
   const dir = join(piece, "receipts");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${gate}.json`);
   const extra = inputs.map((f) => resolve(f));
   const files = [...gatedFiles(gate, target), ...extra];
-  const receipt = { gate, result: "PASS", at: new Date().toISOString(), target: resolve(target), files: files.map((f) => basename(f)), inputs: extra, sha256: hashFiles(files) };
+  const receipt = { gate, result: "PASS", at: new Date().toISOString(), target: resolve(target), files: files.map((f) => basename(f)), inputs: extra, sha256: hashFiles(files), ...(data || {}) };
   writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
   return file;
 }
@@ -71,9 +72,9 @@ export function writeReceipt(piece, gate, target, inputs = []) {
 // was found (nothing above the target holds composition/ yet, and no --piece was given),
 // says so out loud. A silent PASS with no receipt is how review-pack later blocks a piece
 // whose gates all passed.
-export function recordPass(piece, gate, target, inputs = [], log = console.log) {
+export function recordPass(piece, gate, target, inputs = [], log = console.log, data = null) {
   if (!piece) { log("no receipt: piece not found, pass --piece"); return null; }
-  const file = writeReceipt(piece, gate, target, inputs);
+  const file = writeReceipt(piece, gate, target, inputs, data);
   log(`receipt ${file}`);
   return file;
 }

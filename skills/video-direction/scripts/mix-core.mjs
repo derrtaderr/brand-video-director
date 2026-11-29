@@ -90,9 +90,86 @@ export function parseSilences(stderr) {
 
 // The gate's verdict on a finished mix. A loudness or true peak that could not be read is
 // "not measured", which fails the gate (exit 2): a master whose level is unknown never passes.
-export function mixVerdict({ integrated, truePeak, silences = [] }) {
+export function mixVerdict({ integrated, truePeak, silences = [], bed = null }) {
   if (!Number.isFinite(integrated)) return { verdict: "not measured", reason: "integrated loudness could not be read from the mastered track" };
   if (!Number.isFinite(truePeak)) return { verdict: "not measured", reason: "true peak could not be read from the mastered track" };
   if (silences.length) return { verdict: "FAIL", reason: "dead air" };
+  if (bed && !bed.pass) return { verdict: "FAIL", reason: "bed" };
   return { verdict: "PASS", reason: null };
+}
+
+// ---------- the bed gate: is the music heard between the lines, and clear of the voice? ----------
+// Measured on the stems as they sit in the mix (the ducked bed, the gained VO), shifted by the
+// master's gain. Loudness is EBU momentary (400 ms window): a 3 s short-term window cannot
+// resolve a 0.4 s gap, so momentary is the short-window reading here.
+export const BED_GATE = { minGapS: 0.4, gapFloorLufs: -32, speechMarginDb: 10, windowS: 0.4 };
+
+// Speech spans from each line's offset and length, overlaps merged.
+export function speechSpans(vo, durations) {
+  const spans = vo.map((v, i) => [v.offsetMs / 1000, v.offsetMs / 1000 + durations[i]]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [s, e] of spans) {
+    if (out.length && s <= out.at(-1)[1]) out.at(-1)[1] = Math.max(out.at(-1)[1], e);
+    else out.push([s, e]);
+  }
+  return out.map(([start, end]) => ({ start: +start.toFixed(3), end: +end.toFixed(3) }));
+}
+
+// The silences between (and around) the spans that last at least minGapS.
+export function gapsOf(spans, duration, minGapS = BED_GATE.minGapS) {
+  const gaps = [];
+  let at = 0;
+  for (const s of spans) {
+    if (s.start - at >= minGapS) gaps.push({ start: +at.toFixed(3), end: s.start });
+    at = Math.max(at, s.end);
+  }
+  if (duration - at >= minGapS) gaps.push({ start: +at.toFixed(3), end: duration });
+  return gaps;
+}
+
+// ffmpeg `ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-` output, frames of
+// `frameS` seconds: [{ t: window end in seconds, lufs }].
+export function parseMomentary(text, frameS = 0.1) {
+  const out = [];
+  let t = null;
+  for (const line of String(text).split("\n")) {
+    const p = line.match(/pts_time:\s*([\d.]+)/);
+    if (p) { t = Number(p[1]) + frameS; continue; }
+    const m = line.match(/lavfi\.r128\.M=(-?[\d.]+|-inf|nan)/i);
+    if (m && t != null) out.push({ t: +t.toFixed(3), lufs: /inf|nan/i.test(m[1]) ? -Infinity : Number(m[1]) });
+  }
+  return out;
+}
+
+// Power mean of the momentary readings whose 400 ms window lies inside [start, end].
+function levelIn(series, start, end, windowS = BED_GATE.windowS) {
+  let pick = series.filter((x) => x.t >= start + windowS - 1e-6 && x.t <= end + 1e-6);
+  if (!pick.length) pick = series.filter((x) => x.t >= start && x.t <= end);
+  if (!pick.length) return null;
+  const p = pick.reduce((a, x) => a + (Number.isFinite(x.lufs) ? 10 ** (x.lufs / 10) : 0), 0) / pick.length;
+  return p > 0 ? +(10 * Math.log10(p)).toFixed(1) : -Infinity;
+}
+
+export function bedAudibility({ vo, bed, spans, gaps, offsetDb = 0 }) {
+  const lift = (x) => (x == null || !Number.isFinite(x) ? x : +(x + offsetDb).toFixed(1));
+  const gapRows = gaps.map((g) => ({ ...g, bedLufs: lift(levelIn(bed, g.start, g.end)) }));
+  const speechRows = spans.map((s) => {
+    const v = levelIn(vo, s.start, s.end), b = levelIn(bed, s.start, s.end);
+    return { ...s, voLufs: lift(v), bedLufs: lift(b), marginDb: v == null || b == null ? null : +(v - b).toFixed(1) };
+  });
+  const quiet = gapRows.filter((g) => g.bedLufs != null && !(g.bedLufs >= BED_GATE.gapFloorLufs));
+  const masking = speechRows.filter((s) => s.marginDb != null && s.marginDb < BED_GATE.speechMarginDb);
+  const reasons = [
+    ...quiet.map((g) => `bed inaudible in the gap ${g.start}s-${g.end}s: ${g.bedLufs} LUFS momentary, below ${BED_GATE.gapFloorLufs}`),
+    ...masking.map((s) => `bed masks speech ${s.start}s-${s.end}s: only ${s.marginDb} dB under the VO (needs ${BED_GATE.speechMarginDb})`),
+  ];
+  const finite = (xs) => xs.filter((x) => x != null && Number.isFinite(x));
+  return {
+    pass: reasons.length === 0,
+    reasons,
+    gaps: gapRows,
+    speech: speechRows,
+    minGapLufs: finite(gapRows.map((g) => g.bedLufs)).length ? Math.min(...finite(gapRows.map((g) => g.bedLufs))) : null,
+    minSpeechMarginDb: finite(speechRows.map((s) => s.marginDb)).length ? Math.min(...finite(speechRows.map((s) => s.marginDb))) : null,
+  };
 }

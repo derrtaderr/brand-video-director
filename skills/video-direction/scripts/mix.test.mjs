@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { mixFilter, mixVerdict, stemGains, parseLoudnorm } from "./mix-core.mjs";
+import { mixFilter, mixVerdict, stemGains, parseLoudnorm, speechSpans, gapsOf, parseMomentary, bedAudibility } from "./mix-core.mjs";
 import { runMix } from "./mix.mjs";
 import { SAMPLE_PIECE, SAMPLE_BED, sampleSkip } from "./fixtures/samples.mjs";
 
@@ -154,4 +154,71 @@ test("runMix sets the bed by measured loudness: beds 20 dB apart land at the sam
     levels.push(lufs(r.stems.bed));
   }
   assert.ok(Math.abs(levels[0] - levels[1]) < 1, `bed stems ${levels}`);
+});
+
+test("speechSpans merges overlapping lines; gapsOf keeps silences of 0.4 s or more", () => {
+  const spans = speechSpans([{ offsetMs: 300 }, { offsetMs: 2000 }, { offsetMs: 2500 }], [1.5, 1, 1]);
+  assert.deepEqual(spans, [{ start: 0.3, end: 1.8 }, { start: 2, end: 3.5 }]);
+  assert.deepEqual(gapsOf(spans, 5), [{ start: 3.5, end: 5 }], "0.3 s lead-in and 0.2 s gap are too short");
+  assert.deepEqual(gapsOf(spans, 5, 0.1).length, 3);
+});
+
+test("parseMomentary reads ebur128 momentary readings with their window end", () => {
+  const txt = "frame:0    pts:0       pts_time:0\nlavfi.r128.M=-120.7\nframe:1    pts:4800    pts_time:0.1\nlavfi.r128.M=-23.4\n";
+  assert.deepEqual(parseMomentary(txt), [{ t: 0.1, lufs: -120.7 }, { t: 0.2, lufs: -23.4 }]);
+});
+
+const flat = (lufs, d = 6) => Array.from({ length: d * 10 }, (_, i) => ({ t: +(0.1 * (i + 1)).toFixed(3), lufs }));
+const spans = [{ start: 0, end: 2 }, { start: 3, end: 5 }];
+const gaps = [{ start: 2, end: 3 }, { start: 5, end: 6 }];
+
+test("bedAudibility passes a bed heard in the gaps and well under the voice", () => {
+  const bed = flat(-30).map((x) => ({ ...x, lufs: (x.t >= 2.4 && x.t <= 3) || x.t >= 5.4 ? -23 : -30 }));
+  const r = bedAudibility({ vo: flat(-16), bed, spans, gaps });
+  assert.equal(r.pass, true, r.reasons.join("; "));
+  assert.equal(r.minGapLufs, -23);
+  assert.equal(r.minSpeechMarginDb, 14);
+});
+
+test("bedAudibility FAILs an inaudible bed in a gap, and a bed that masks speech, naming each", () => {
+  const quiet = bedAudibility({ vo: flat(-16), bed: flat(-40), spans, gaps });
+  assert.equal(quiet.pass, false);
+  assert.match(quiet.reasons[0], /bed inaudible in the gap 2s-3s: -40 LUFS/);
+  const loud = bedAudibility({ vo: flat(-16), bed: flat(-20), spans, gaps });
+  assert.equal(loud.pass, false);
+  assert.match(loud.reasons.join("\n"), /bed masks speech 0s-2s: only 4 dB under the VO/);
+  assert.equal(bedAudibility({ vo: flat(-16), bed: flat(-40), spans, gaps, offsetDb: 9 }).pass, true, "the master's gain counts");
+});
+
+test("runMix reports the bed in the gaps and under speech; a bed too quiet to lift FAILs the CLI", (t) => {
+  if (!FFMPEG_OK) return t.skip("ffmpeg or ffprobe is not available on this machine");
+  const d = mkdtempSync(join(tmpdir(), "mix-bedgate-"));
+  tone(join(d, "a.wav"), 300, 2, -2);
+  tone(join(d, "b.wav"), 350, 2, -2);
+  tone(join(d, "bed.wav"), 180, 9, -4);
+  const plan = { vo: [{ file: "a.wav", offsetMs: 300 }, { file: "b.wav", offsetMs: 4000 }], bed: "bed.wav", duration: 8 };
+  const r = runMix(plan, d, join(d, "track.wav"));
+  assert.equal(r.ok, true, r.errors?.join(" "));
+  assert.equal(r.bed.pass, true, r.bed.reasons.join("; "));
+  assert.equal(r.bed.gaps.length, 2);
+  assert.ok(r.bed.minGapLufs > -26 && r.bed.minGapLufs < -18, `gap ${r.bed.minGapLufs}`);
+  assert.ok(r.bed.minSpeechMarginDb >= 10, `margin ${r.bed.minSpeechMarginDb}`);
+  // the CLI prints the numbers and writes them into the receipt
+  const p = mkdtempSync(join(tmpdir(), "mix-bedgate-piece-"));
+  mkdirSync(join(p, "composition", "audio"), { recursive: true });
+  for (const f of ["a.wav", "b.wav", "bed.wav"]) writeFileSync(join(p, f), readFileSync(join(d, f)));
+  writeFileSync(join(p, "mix.json"), JSON.stringify(plan));
+  const ok = spawnSync(process.execPath, [join(import.meta.dirname, "mix.mjs"), "--plan", join(p, "mix.json"), "--out", join(p, "composition", "audio", "track.wav")], { encoding: "utf8" });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /bed in gaps: lowest -\d+(\.\d)? LUFS momentary over 2 gaps; under speech: at least \d+(\.\d)? dB below the VO/);
+  const rec = JSON.parse(readFileSync(join(p, "receipts", "mix.json"), "utf8"));
+  assert.equal(rec.bed.gaps.length, 2);
+  assert.ok(Number.isFinite(rec.bed.minGapLufs));
+  // a bed 60+ dB down cannot be lifted to its target (gain is capped), so it is not heard
+  tone(join(p, "bed.wav"), 180, 9, -44);
+  const bad = spawnSync(process.execPath, [join(import.meta.dirname, "mix.mjs"), "--plan", join(p, "mix.json"), "--out", join(p, "composition", "audio", "track.wav")], { encoding: "utf8" });
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /^MIX .*: FAIL/);
+  assert.match(bad.stdout, /bed inaudible in the gap/);
+  assert.equal(existsSync(join(p, "receipts", "mix.json")), false);
 });

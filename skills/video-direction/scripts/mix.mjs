@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { mixFilter, voFilter, stemGains, validatePlan, parseLoudnorm, parseSilences, mixVerdict } from "./mix-core.mjs";
+import { mixFilter, voFilter, stemGains, validatePlan, parseLoudnorm, parseSilences, mixVerdict, speechSpans, gapsOf, parseMomentary, bedAudibility } from "./mix-core.mjs";
 import { pieceFromArgs, recordPass, removeReceipt } from "./receipts.mjs";
 
 const TARGET = "I=-14:TP=-1.5:LRA=11";
@@ -71,7 +71,19 @@ export function runMix(plan, planDir, out) {
     // dB the master moved everything by, so stem levels can be read in the master's terms
     masterOffsetDb: f ? +(Number(f.input_i) - Number(s.input_i)).toFixed(2) : null,
     stems,
+    bed: f ? bedGate(plan, files.slice(0, plan.vo.length), stems, Number(f.input_i) - Number(s.input_i)) : null,
   };
+}
+
+// The bed gate on the stems as they sit in the mix, in the master's terms (offsetDb).
+function bedGate(plan, voFiles, stems, offsetDb) {
+  const spans = speechSpans(plan.vo, voFiles.map(durationOf));
+  return bedAudibility({ vo: momentary(stems.vo), bed: momentary(stems.bed), spans, gaps: gapsOf(spans, plan.duration), offsetDb });
+}
+
+function momentary(file) {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-af", "asetnsamples=n=4800,ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return parseMomentary(r.stdout);
 }
 
 // loudnorm's first-pass measurement of one filtered stem: { i: integrated LUFS, tp: true peak dBTP }.
@@ -101,11 +113,17 @@ function main() {
   console.log(`MIX ${o.out}: ${v.verdict}`);
   console.log(`integrated ${r.integrated} LUFS, true peak ${r.truePeak} dBTP, duration ${r.duration}s`);
   console.log(`measured VO ${r.measured.voLufs} LUFS, bed ${r.measured.bedLufs} LUFS; gains VO ${r.gains.vo} dB, bed ${r.gains.bed} dB${r.gains.sfx == null ? "" : `, sfx ${r.gains.sfx} dB`}`);
+  if (r.bed) {
+    console.log(`bed in gaps: lowest ${r.bed.minGapLufs ?? "n/a"} LUFS momentary over ${r.bed.gaps.length} gaps; under speech: at least ${r.bed.minSpeechMarginDb ?? "n/a"} dB below the VO`);
+    for (const g of r.bed.gaps) console.log(`  gap ${g.start}s-${g.end}s bed ${g.bedLufs} LUFS`);
+    r.bed.reasons.forEach((x) => console.log(x));
+  }
   if (dead) removeReceipt(piece, "mix");
-  if (dead) r.silences.forEach((s) => console.log(`dead air ${s.start}s to ${s.end ?? "end"}s (below -45 dB for 0.25 s)`));
-  else { console.log("no dead air"); const pd = dirname(resolve(o.plan));
+  r.silences.forEach((s) => console.log(`dead air ${s.start}s to ${s.end ?? "end"}s (below -45 dB for 0.25 s)`));
+  if (!dead) { console.log("no dead air"); const pd = dirname(resolve(o.plan));
     const abs = (f) => (isAbsolute(f) ? f : resolve(pd, f));
-    recordPass(piece, "mix", o.out, [resolve(o.plan), ...plan.vo.map((v) => abs(v.file)), abs(plan.bed), ...(plan.sfx ? [abs(plan.sfx)] : [])]); }
+    const bed = r.bed && { minGapLufs: r.bed.minGapLufs, minSpeechMarginDb: r.bed.minSpeechMarginDb, gaps: r.bed.gaps, speech: r.bed.speech };
+    recordPass(piece, "mix", o.out, [resolve(o.plan), ...plan.vo.map((v) => abs(v.file)), abs(plan.bed), ...(plan.sfx ? [abs(plan.sfx)] : [])], console.log, { gains: r.gains, measured: r.measured, bed }); }
   process.exit(dead ? 1 : 0);
 }
 
