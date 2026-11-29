@@ -357,8 +357,10 @@ thinking it hung. Renders longer than ~60s should surface progress.
    6. **Review pack**, on the UNBAKED render from step 1:
       `node <plugin>/skills/video-direction/scripts/review-pack.mjs video-work/<slug> --mp4 video-work/<slug>/renders/<file>.mp4`
       (without `--mp4` it takes the newest MP4 in `renders/`). It extracts every `--full`
-      still, packs the sheets, copies `boards.md`, `vo/lines.json` and the `scrape/` capture
-      as `reference/`, and writes `review/prompt.md` = `references/second-review.md` +
+      still, packs the sheets, copies `boards.md`, `vo/lines.json` and every image under
+      `scrape/` (nested folders such as `viewport/` included, flattened to names like
+      `viewport-vp-07020.jpg`, at most 40, evenly sampled) as `reference/`, lists that set in
+      the prompt so the reviewer knows what real UI it holds, and writes `review/prompt.md` = `references/second-review.md` +
       `references/fix-notes.md` F1-F10 (`--reference <dir>` points it at other product
       screens). It FAILs when the video cannot be seen in full, and when a gate receipt is
       missing from `video-work/<slug>/receipts/`. Exactly seven gates write a receipt, as

@@ -124,6 +124,36 @@ test("--reference images are copied to review/reference; default is <piece>/scra
   assert.ok(existsSync(join(e, "review", "reference", "a.jpg")));
 });
 
+test("reference images under scrape/ subfolders are packed with stable names and listed in prompt.md", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
+  const d = piece();
+  mkdirSync(join(d, "scrape", "viewport"), { recursive: true });
+  writeFileSync(join(d, "scrape", "home.png"), "x");
+  for (const y of ["00000", "01080", "07020"]) writeFileSync(join(d, "scrape", "viewport", `vp-${y}.jpg`), "x");
+  writeFileSync(join(d, "scrape", "viewport", "notes.txt"), "x");
+  const r = run(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const ref = readdirSync(join(d, "review", "reference")).sort();
+  assert.deepEqual(ref, ["home.png", "viewport-vp-00000.jpg", "viewport-vp-01080.jpg", "viewport-vp-07020.jpg"]);
+  const p = readFileSync(join(d, "review", "prompt.md"), "utf8");
+  for (const f of ref) assert.ok(p.includes(`reference/${f}`), f);
+  assert.match(r.stdout, /4 reference images/);
+});
+
+test("more than 40 reference images are evenly sampled down to 40, first and last kept", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
+  const d = piece();
+  mkdirSync(join(d, "scrape", "viewport"), { recursive: true });
+  const names = Array.from({ length: 90 }, (_, i) => `vp-${String(i * 1080).padStart(5, "0")}.jpg`);
+  for (const n of names) writeFileSync(join(d, "scrape", "viewport", n), "x");
+  const r = run(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const ref = readdirSync(join(d, "review", "reference")).sort();
+  assert.equal(ref.length, 40);
+  assert.ok(ref.includes(`viewport-${names[0]}`));
+  assert.ok(ref.includes(`viewport-${names.at(-1)}`));
+  const p = readFileSync(join(d, "review", "prompt.md"), "utf8");
+  assert.match(p, /40 of 90/);
+});
+
 test("a failed run does not leave an older review pack behind", { skip: !FFMPEG_OK && "ffmpeg absent" }, () => {
   const d = piece();
   assert.equal(run(d).status, 0);
